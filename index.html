@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lead Time Comex</title>
+<style>
+  :root{
+    color-scheme: light;
+    --brand-navy:#15335c;
+    --brand-navy-dark:#0d2342;
+    --surface-1:#fcfcfb;
+    --page:#f3f4f6;
+    --text-primary:#0b0b0b;
+    --text-secondary:#52514e;
+    --muted:#898781;
+    --grid:#e1e0d9;
+    --border:rgba(11,11,11,0.10);
+    --neg:#d03b3b;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--page);color:var(--text-primary);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;}
+  header.topbar{
+    background:linear-gradient(180deg,var(--brand-navy) 0%,var(--brand-navy-dark) 100%);
+    color:#fff; padding:14px 24px; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:18px; position:relative;
+  }
+  header.topbar img{height:120px; display:block; border-radius:12px;}
+  header.topbar h1{font-size:35px; font-weight:700; margin:0; letter-spacing:.2px; text-align:center; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap;}
+  header.topbar h1 small{display:block; font-size:14px; font-weight:500; color:#c9d4e6; margin-top:2px;}
+  header.topbar .loadbox{display:flex; flex-direction:column; align-items:flex-end; gap:4px;}
+  header.topbar .loadbox small{color:#c9d4e6; font-size:11.5px; text-align:right;}
+  .btn{background:#fff; color:var(--brand-navy); border:none; border-radius:8px; padding:9px 16px; font-size:13.5px; font-weight:600; cursor:pointer;}
+  .btn:hover{background:#eef2f8;}
+  .btn:disabled{opacity:.6; cursor:default;}
+
+  .tabs{background:var(--brand-navy-dark); display:flex; gap:12px; padding:12px 24px; overflow-x:auto; justify-content:center;}
+  .tab{background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.25); border-radius:8px; color:#d7deea; font-size:15px; font-weight:700; padding:11px 26px; cursor:pointer; white-space:nowrap;}
+  .tab:hover{color:#fff; border-color:rgba(255,255,255,.55); background:rgba(255,255,255,.12);}
+  .tab.active{color:var(--brand-navy); background:#fff; border-color:#fff;}
+
+  main{max-width:1600px; margin:0 auto; padding:18px 24px 60px;}
+  .status{font-size:11.5px; color:var(--text-secondary); text-align:center; margin:0 0 10px;}
+  .warn{background:#fdf3e0; border:1px solid #eda100; color:#7a5400; border-radius:10px; padding:8px 14px; font-size:12.5px; margin-bottom:12px;}
+  .scope{background:#e7f1fc; border:1px solid var(--border); border-radius:12px; padding:10px 16px; font-size:12.5px; color:var(--text-secondary); margin-bottom:12px; text-align:center;}
+  .scope b{color:var(--brand-navy);}
+
+  .sec-t{font-size:13px; font-weight:700; color:var(--brand-navy); text-transform:uppercase; letter-spacing:.4px; margin:4px 0 8px;}
+  .cards{display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:16px;}
+  .card{border:2px solid var(--brand-navy); border-radius:10px; background:#e7f1fc; padding:10px 12px; text-align:center; min-width:0;}
+  .card .card-label{font-size:11px; color:var(--brand-navy); font-weight:700; text-transform:uppercase; letter-spacing:.4px; margin-bottom:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .card .card-value{font-size:22px; font-weight:700; color:var(--brand-navy); line-height:1.15; white-space:nowrap;}
+  .card .card-value small{font-size:12px; font-weight:600;}
+  .card .card-sub{font-size:11px; color:var(--text-secondary); margin-top:3px;}
+  .card.hero{background:var(--brand-navy);}
+  .card.hero .card-label, .card.hero .card-value{color:#fff;}
+  .card.hero .card-sub{color:#c9d4e6;}
+  .cards.sm .card{border-width:1px; background:#fff; padding:8px 10px;}
+  .cards.sm .card .card-value{font-size:18px;}
+
+  .panel{background:var(--surface-1); border:1px solid var(--border); border-radius:12px; margin-bottom:16px; overflow:hidden;}
+  .panel > h2{font-size:15px; margin:0; padding:14px 18px 4px;}
+  .panel > .sub{font-size:12px; color:var(--muted); padding:0 18px 10px;}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  .tw{overflow-x:auto; border-top:1px solid var(--grid);}
+  table.rt{border-collapse:collapse; width:100%; font-size:12.5px;}
+  table.rt th, table.rt td{padding:7px 10px; border-bottom:1px solid var(--grid); text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums;}
+  table.rt th{background:#eef1f5; color:var(--text-secondary); font-weight:700; font-size:11.5px;}
+  table.rt td:first-child, table.rt th:first-child{text-align:left;}
+  table.rt td.txt, table.rt th.txt{text-align:left;}
+  table.rt th.grp{text-align:center; border-left:2px solid #fff;}
+  table.rt td.bl, table.rt th.bl{border-left:2px solid var(--grid);}
+  table.rt tr.tot td{font-weight:700; background:#f1ecd6; border-top:2px solid var(--grid);}
+  table.rt tr.cur td{background:#fffbe9;}
+  table.rt tr.sel td{background:#e3eefc;}
+  table.rt small{color:var(--muted); font-weight:400;}
+  table.rt td.zero{color:#c4c3bd;}
+  .badge{display:inline-block; border-radius:999px; padding:2px 8px; font-size:11px; font-weight:700; background:#fdf3e0; color:#7a5400; border:1px solid #eda100;}
+  .neg{color:var(--neg); font-weight:700;}
+
+  .tools{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:4px 18px 10px;}
+  .tools input[type=search]{border:1px solid var(--grid); border-radius:8px; padding:7px 10px; min-width:260px; font-size:13px;}
+  .tools select{border:1px solid var(--grid); border-radius:8px; padding:7px 10px; font-size:13px; font-weight:600;}
+  .chip{border:1px solid var(--grid); background:#fff; border-radius:999px; padding:6px 13px; font-size:13px; font-weight:600; cursor:pointer; color:var(--text-primary);}
+  .chip.on{border-color:var(--brand-navy); box-shadow:0 0 0 1px var(--brand-navy); background:#f5f9ff;}
+  .chip.sm{padding:4px 10px; font-size:12px;}
+
+  .lg{display:flex; gap:14px; flex-wrap:wrap; padding:0 18px 4px; font-size:12px; color:var(--text-secondary);}
+  .lg i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; vertical-align:-1px;}
+  .hbars{padding:6px 18px 14px;}
+  .hb{display:grid; grid-template-columns:minmax(130px,190px) 1fr 70px; gap:10px; align-items:center; padding:3px 0; font-size:12.5px;}
+  .hb-l{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600;}
+  .hb-t{display:flex; gap:2px; height:18px;}
+  .hb-t span{display:block; height:100%; min-width:2px;}
+  .hb-t span:first-child{border-radius:4px 0 0 4px;}
+  .hb-t span:last-child{border-radius:0 4px 4px 0;}
+  .hb-t span:only-child{border-radius:4px;}
+  .hb-t span:hover{opacity:.82;}
+  .hb-v{font-variant-numeric:tabular-nums; color:var(--text-secondary); text-align:right;}
+  /* barras agrupadas / apiladas con números siempre visibles */
+  .gb{display:flex; gap:14px; align-items:flex-end; padding:14px 18px 16px; overflow-x:auto;}
+  .gb-g{display:flex; flex-direction:column; align-items:center; flex:0 0 auto;}
+  .gb-bars{display:flex; gap:5px; align-items:flex-end; border-bottom:2px solid var(--grid); padding:0 2px;}
+  .gb-b{display:flex; flex-direction:column; align-items:center; width:40px;}
+  .gb.wide .gb-b{width:60px;}
+  .gb-tot{font-size:12.5px; font-weight:700; color:var(--brand-navy); margin-bottom:3px; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .gb-s{width:100%; display:flex; flex-direction:column-reverse;}
+  .gb-s span{display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; font-weight:700; border-top:1px solid #fff; text-shadow:0 0 2px rgba(0,0,0,.45); font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .gb-s span:last-child{border-radius:4px 4px 0 0;}
+  .gb-b[data-det]:hover .gb-s, .gb-s span[data-det]:hover{opacity:.82;}
+  .gb-tag{font-size:10.5px; color:var(--muted); margin-top:3px;}
+  .gb-lab{font-size:12.5px; font-weight:700; color:var(--brand-navy); margin-top:4px; white-space:nowrap;}
+  .gb-sub{font-size:11px; color:var(--text-secondary); white-space:nowrap;}
+  .fm .fm-r{display:flex; justify-content:space-between; gap:6px; font-size:12px; padding:1px 0; white-space:nowrap;}
+  .fm .fm-r i{display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:4px;}
+  .fm .fm-r b{color:var(--brand-navy);}
+
+  [data-det]{cursor:pointer;}
+  .card[data-det]:hover{box-shadow:0 0 0 3px rgba(21,51,92,.22);}
+  table.rt tr[data-det]:hover td, table.rt td[data-det]:hover{background:#eaf2fd;}
+  .hint{font-size:11.5px; color:var(--muted); text-align:right; margin:-8px 0 10px;}
+
+  .modal-bg{position:fixed; inset:0; background:rgba(11,11,11,.45); display:flex; align-items:flex-start; justify-content:center; z-index:50; padding:28px 16px;}
+  .modal-bg[hidden]{display:none;}
+  .modal{background:#fff; border-radius:12px; width:min(1600px,100%); max-height:calc(100vh - 56px); display:flex; flex-direction:column; box-shadow:0 18px 50px rgba(0,0,0,.3); overflow:hidden;}
+  .mh{display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:14px 18px 6px;}
+  .mh h3{margin:4px 0 0; font-size:16px; color:var(--brand-navy);}
+  .msub{font-size:12px; color:var(--text-secondary); margin-top:3px;}
+  .mclose{border:none; background:#eef1f5; border-radius:8px; width:34px; height:34px; font-size:16px; cursor:pointer;}
+  .mtools{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:6px 18px 10px; border-bottom:1px solid var(--grid);}
+  .mtools input{border:1px solid var(--grid); border-radius:8px; padding:7px 10px; min-width:240px; font-size:13px;}
+  .btn2{border:1px solid var(--brand-navy); background:#fff; color:var(--brand-navy); border-radius:8px; padding:6px 12px; font-weight:600; font-size:12.5px; cursor:pointer;}
+  .btn2:hover{background:#eef2f8;}
+  .mbody{overflow:auto; flex:1;}
+  .mbody table.rt th{position:sticky; top:0; z-index:1; cursor:pointer; user-select:none;}
+  .mbody table.rt th.on{color:var(--brand-navy);}
+  .mbody table.rt th.hl, .mbody table.rt td.hl{background:#fff6d6;}
+  .mbody table.rt tbody tr:hover td{background:#f3f7fd;}
+  .mbody table.rt tfoot td{position:sticky; bottom:0; font-weight:700; background:#f1ecd6;}
+
+  .empty{padding:60px 20px; text-align:center; color:var(--muted);}
+  footer.foot{max-width:1600px; margin:0 auto; padding:0 24px 30px; color:var(--muted); font-size:11.5px; line-height:1.5;}
+
+  @media (max-width: 900px){ .two{grid-template-columns:1fr;} }
+  @media (max-width: 768px){
+    header.topbar{grid-template-columns:1fr; justify-items:center; text-align:center; padding:12px 14px; gap:8px;}
+    header.topbar img{height:60px;}
+    header.topbar h1{position:static; transform:none; font-size:20px; white-space:normal;}
+    header.topbar .loadbox{align-items:center;}
+    .tabs{justify-content:flex-start; padding:10px 12px; gap:8px;}
+    .tab{padding:9px 16px; font-size:13px;}
+    main{padding:12px 10px 40px;}
+    .hb{grid-template-columns:100px 1fr 56px; gap:6px;}
+    .modal-bg{padding:0;}
+    .modal{max-height:100vh; border-radius:0;}
+    .mtools input, .tools input[type=search]{min-width:0; width:100%;}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div><img src="LOGO_ALKON.png" alt="AlKon Global Brands"></div>
+  <h1>Lead Time Comex<small>Argentina</small></h1>
+  <div class="loadbox">
+    <button class="btn" id="btnLoad">Actualizar datos</button>
+    <small id="loadStatus">Cargando…</small>
+  </div>
+</header>
+
+<div class="tabs" id="tabs">
+  <button class="tab active" data-tab="pi">Por PI</button>
+  <button class="tab" data-tab="cont">Por contenedor</button>
+  <button class="tab" data-tab="vol">Volumen</button>
+</div>
+
+<main>
+  <div class="status" id="status"></div>
+  <div id="empty" class="empty">Cargando datos de STATUS COMEX (Argentina) desde Google Sheets…</div>
+  <div id="view" style="display:none;">
+    <div class="warn" id="warn" style="display:none;"></div>
+    <div id="tab-pi"></div>
+    <div id="tab-cont" style="display:none;"></div>
+    <div id="tab-vol" style="display:none;"></div>
+  </div>
+</main>
+
+<footer class="foot" id="foot"></footer>
+
+<div class="modal-bg" id="det" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detTitle">
+    <div class="mh">
+      <div>
+        <button class="btn2" id="detBack" style="display:none">← Volver</button>
+        <h3 id="detTitle"></h3>
+        <div class="msub" id="detSub"></div>
+      </div>
+      <button class="mclose" id="detClose" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="mtools">
+      <input type="search" id="detQ" placeholder="Buscar (PI, proveedor, contenedor, BL, modelo…)">
+      <button class="btn2" id="detXls">Exportar a Excel</button>
+    </div>
+    <div class="mbody"><table class="rt" id="detTable"></table></div>
+  </div>
+</div>
+
+<script>
+/* ================= configuración ================= */
+const SHEET = {name:'STATUS COMEX (Argentina)', id:'1Uv_dFJEiyKUqN5J38mgrHAWF8M3j_RJYBWHvr8z5Np4', gid:'296963632'};
+const YEAR = 2026;   // período de medición de tiempos (por ETA)
+const COLS = {
+  id:'ID', pi:'PI', prov:'PROVEEDOR', producto:'PRODUCTO', modelo:'MODELO', cant:'CANTIDAD', estado:'ESTADO',
+  gl:'GREEN LIGHT PLANNING', cpr:'CPR', puerto:'PUERTO DE ORIGEN', cont:'NRO CONTENEDOR', bl:'BL',
+  mar:'MARITIMA', buque:'BUQUE', etd:'ETD', eta:'ETA', desp:'FECHA DESPACHO', gof:'GOF - SALIDA DE PUERTO',
+  ing:['DELYVERY DATE - INGRESO DEPOSITO','DELIVERY DATE - INGRESO DEPOSITO','INGRESO DEPOSITO'],
+  etd0:'ETD ORIGINAL', etd0obs:'ETD ORIGINAL OBS', fwd:'FORWARDER', fiscal:'FISCAL'
+};
+const REQUIRED = ['pi','estado','cpr','cont','bl','etd','eta','desp','gof','ing'];
+const DATE_KEYS = ['cpr','etd','eta','desp','gof','ing'];
+const EXCLUDE_TOKENS = ['CAJAS VACIAS','REPUESTOS','MUESTRAS'];
+const SCOPE = ['ENTREGADO','BOOKING','ON SEA','ARRIBADO','OFICIALIZADO'];
+const LOAD_ST = SCOPE.concat(['FISCAL']);   // estado FISCAL: entra en L3 y en el apartado Fiscal de L4–L6 (no en Volumen)
+const EN_CURSO =['BOOKING','ON SEA','ARRIBADO','OFICIALIZADO'];
+const ST_COLOR = {'BOOKING':'#8a6fd6','ON SEA':'#2a78d6','ARRIBADO':'#eb6834','OFICIALIZADO':'#1baf7a','ENTREGADO':'#8f8e88'};
+// L1 llega al ETD ORIGINAL (nota de la celda ETD, vía Apps Script); sin nota = no se reprogramó → ETD real
+const LEGS = [
+  // nombres en el tablero: ETD = ETD original (nota) · ATD = ETD real · OFI = fecha despacho · GOF = salida de puerto · DD = delivery date - ingreso depósito
+  {k:'L1',  name:'L1',  desc:'CPR / Green Light → ETD', from:'l1s', to:'etd0', st:['BOOKING','ENTREGADO','ON SEA','ARRIBADO','OFICIALIZADO']},
+  // L2 = todos los embarques (en fecha = 0, adelantos hasta −30); el % de atrasados usa AS (solo > 0)
+  {k:'L2',  name:'L2',  desc:'ETD → ATD',  from:'etd0', to:'etd',  st:['BOOKING','ENTREGADO','ON SEA','ARRIBADO','OFICIALIZADO'], neg:true, minNeg:-30},
+  // solo cuentan los realmente atrasados (> 0 días); en fecha y adelantados quedan fuera
+  {k:'AS',  name:'Atraso salida', desc:'ETD → ATD (solo atrasados)', from:'etd0', to:'etd', st:['BOOKING','ENTREGADO','ON SEA','ARRIBADO','OFICIALIZADO'], pos:true, extra:true},
+  {k:'L3',  name:'L3',  desc:'ATD → ETA',  from:'etd',  to:'eta',  st:['ENTREGADO','ON SEA','ARRIBADO','OFICIALIZADO','FISCAL']},
+  // fx: las cargas con nombre en la columna FISCAL salen del promedio general y van al apartado Fiscal (r.vf)
+  {k:'L4',  name:'L4',  desc:'ETA → OFI',  from:'eta',  to:'desp', st:['ENTREGADO','OFICIALIZADO','FISCAL'], fx:true},
+  {k:'L5',  name:'L5',  desc:'OFI → GOF',  from:'desp', to:'gof',  st:['ENTREGADO','OFICIALIZADO','FISCAL'], fx:true},
+  {k:'L6',  name:'L6',  desc:'GOF → DD',   from:'gof',  to:'ing',  st:['ENTREGADO','FISCAL'], fx:true}
+];
+const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const CHUNK = 200, MIN_CHUNK = 1, MAX_PARALLEL = 6;
+const DAY = 864e5;
+const NOW = new Date();
+const TODAY = Date.UTC(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
+const LS_TAB = 'tiempos_logisticos_tab';
+
+let ROWS = [];          // filas del Drive dentro de SCOPE
+let META = {};
+let TAB = 'pi';
+let VOL_MONTH = null;   // null = gráfico mensual; 'AAAA-MM' = semanas de ese mes
+
+/* ================= utilidades ================= */
+function utc(y,m,d){ return Date.UTC(y,m,d); }
+function normHeader(s){ return String(s==null?'':s).replace(/\s+/g,' ').trim().toUpperCase(); }
+function cellRaw(c){ if(!c) return null; if(c.v!==null && c.v!==undefined) return c.v; if(c.f!==null && c.f!==undefined) return c.f; return null; }
+function cellText(c){ if(!c) return ''; if(c.f!=null && c.f!=='') return String(c.f).trim(); if(c.v==null) return ''; return String(c.v).trim(); }
+function isEmptyCell(c){ const v = cellRaw(c); return v===null || (typeof v==='string' && v.trim()===''); }
+function numCell(c){
+  const v = c && c.v!=null ? c.v : null;
+  if(typeof v==='number') return isFinite(v) ? v : 0;
+  const s = String(cellText(c)).replace(/[^0-9,.-]/g,'').replace(/\./g,'').replace(',','.');
+  const n = parseFloat(s); return isFinite(n) ? n : 0;
+}
+function dateCell(c){
+  const v = (c && c.v!=null) ? c.v : cellRaw(c);
+  let d = null;
+  if(typeof v==='string'){
+    let m = v.match(/^Date\((\d+),(\d+),(\d+)/);
+    if(m) d = utc(+m[1], +m[2], +m[3]);
+    else { m = v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if(m){ let y=+m[3]; if(y<100) y+=2000; d = utc(y, +m[2]-1, +m[1]); } }
+  }
+  if(d!=null && (new Date(d).getUTCFullYear()<2000 || new Date(d).getUTCFullYear()>=2040)) d = null;
+  return d;
+}
+// Green Light: admite "24/11" sin año → año actual (o anterior si queda > hoy+31 días)
+function dateLoose(c){
+  const d = dateCell(c); if(d!=null) return d;
+  const m = cellText(c).match(/^(\d{1,2})\/(\d{1,2})$/);
+  if(!m) return null;
+  const y = new Date(TODAY).getUTCFullYear();
+  let r = utc(y, +m[2]-1, +m[1]);
+  if(r > TODAY + 31*DAY) r = utc(y-1, +m[2]-1, +m[1]);
+  return r;
+}
+function maxD(arr){ let m = null; arr.forEach(d=>{ if(d!=null && (m==null || d>m)) m = d; }); return m; }
+function days(a,b){ if(a==null || b==null || b>TODAY) return null; return Math.round((b-a)/DAY); }
+function fmtD(d){ if(d==null) return ''; const x = new Date(d); return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')+'/'+x.getUTCFullYear(); }
+function fmtDs(d){ if(d==null) return ''; const x = new Date(d); return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0'); }
+function fmtDays(n){ return n==null ? '—' : n.toLocaleString('es-AR',{minimumFractionDigits:1,maximumFractionDigits:1}); }
+function fmtInt(n){ return Math.round(n).toLocaleString('es-AR'); }
+function monthKey(d){ const x = new Date(d); return x.getUTCFullYear()+'-'+String(x.getUTCMonth()+1).padStart(2,'0'); }
+function monthLabel(k){ const [y,m] = k.split('-').map(Number); return MESES[m-1]+' '+y; }
+function monthShort(k){ const [y,m] = k.split('-').map(Number); return MESES[m-1].slice(0,3)+' '+String(y).slice(2); }
+function stLabel(s){ return s.charAt(0)+s.slice(1).toLowerCase(); }
+function escHtml(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function uniq(arr){ return [...new Set(arr.filter(x=>x!=null && x!==''))]; }
+function modeOf(arr){ const c = {}; arr.forEach(x=>{ if(x) c[x]=(c[x]||0)+1; }); let best=null, n=0; Object.entries(c).forEach(([k,v])=>{ if(v>n){ best=k; n=v; } }); return best; }
+// allowNeg: tramo que admite negativos razonables (adelanto de salida hasta 30 días); más que eso = dato a revisar
+function avg(vals, allowNeg){ const lo = allowNeg ? -30 : 0; const v = vals.filter(x=>x!=null && x>=lo); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; }
+function okV(L, v){ return v!=null && (L.pos ? v > 0 : v >= (L.neg ? L.minNeg : 0)); }
+function legOf(k){ return LEGS.find(L=>L.k===k); }
+function legAvg(L, vals){ return avg(vals.filter(v=>okV(L, v)), L.neg); }
+function isoWeek(ms){
+  const t = new Date(ms); const day = (t.getUTCDay()+6)%7;
+  t.setUTCDate(t.getUTCDate()-day+3);
+  const fy = new Date(Date.UTC(t.getUTCFullYear(),0,4));
+  return 1 + Math.round(((t-fy)/DAY - 3 + ((fy.getUTCDay()+6)%7))/7);
+}
+// semanas lunes–domingo, cortadas en el borde del mes
+function weeksOfMonth(key){
+  const [y,m] = key.split('-').map(Number);
+  const out = []; let d = utc(y,m-1,1); const last = utc(y,m,0);
+  while(d<=last){
+    const dow = (new Date(d).getUTCDay()+6)%7;
+    let end = d + (6-dow)*DAY; if(end>last) end = last;
+    out.push({start:d, end, w:isoWeek(d), label:'S'+isoWeek(d)+' · '+fmtDs(d)+'–'+fmtDs(end)});
+    d = end + DAY;
+  }
+  return out;
+}
+function normPuerto(s){
+  s = normHeader(s).replace(/,?\s*CHINA$/,'').trim();
+  if(!s || /NO ENCUENTRA/.test(s) || s==='-' || s==='?') return 'SIN PUERTO';
+  return s;
+}
+function normMar(s){ s = normHeader(s); return (!s || s==='-' || s==='?' || /^#/.test(s)) ? 'SIN DATO' : s; }
+function splitConts(s){ return uniq(normHeader(s).split(/[\/,;]+|\s{2,}|\s+Y\s+/).map(x=>x.replace(/\s+/g,'').trim()).filter(x=>x && x!=='-' && !/^#/.test(x))); }
+function unitKeys(r){ return r.conts.length ? r.conts : (r.bl ? ['BL '+r.bl] : []); }
+
+/* ================= carga GViz (JSONP por bloques) ================= */
+let cbSeq = 0;
+// el Sheet puede tardar (fórmulas pesadas): espera larga + reintentos
+async function gviz(range, tq){
+  let err;
+  for(let i=0; i<3; i++){
+    try{ return await gvizOnce(range, 90000, tq); }
+    catch(e){ err = e; if(/devolvió un error/.test(e.message)) throw e; await new Promise(r=>setTimeout(r, 1500*(i+1))); }
+  }
+  throw err;
+}
+function gvizOnce(range, ms, tq){
+  return new Promise((resolve, reject)=>{
+    const cb = '__gv'+(++cbSeq)+'_'+Date.now();
+    const url = 'https://docs.google.com/spreadsheets/d/'+SHEET.id+'/gviz/tq?gid='+SHEET.gid+'&headers=0&range='+range+(tq ? '&tq='+encodeURIComponent(tq) : '')+'&tqx=out:json;responseHandler:'+cb+'&_='+Date.now();
+    const script = document.createElement('script');
+    let done = false;
+    // si la respuesta llega tarde, el callback queda como no-op (evita "is not defined")
+    const cleanup = ()=>{ clearTimeout(timer); window[cb] = ()=>{}; script.remove(); };
+    window[cb] = (data)=>{
+      done = true; cleanup();
+      if(!data || data.status!=='ok') reject(new Error('Google Sheets devolvió un error ('+(data && data.errors && data.errors[0] && (data.errors[0].detailed_message||data.errors[0].message) || 'sin detalle')+')'));
+      else resolve(data.table);
+    };
+    script.src = url;
+    script.onerror = ()=>{ if(!done){ cleanup(); reject(new Error('No se pudo conectar con Google Sheets.')); } };
+    const timer = setTimeout(()=>{ if(!done){ cleanup(); reject(new Error('Tiempo de espera agotado.')); } }, ms);
+    document.head.appendChild(script);
+  });
+}
+let activeReq = 0; const reqQueue = [];
+function limited(fn){
+  return new Promise((res, rej)=>{
+    const run = ()=>{ activeReq++; fn().then(res, rej).finally(()=>{ activeReq--; if(reqQueue.length) reqQueue.shift()(); }); };
+    if(activeReq < MAX_PARALLEL) run(); else reqQueue.push(run);
+  });
+}
+// Google tipa cada columna por mayoría y borra el tipo minoritario. CPR mezcla fechas con "No encontrado":
+// si en un bloque la columna quedó como texto y hay filas vigentes sin valor, se divide el bloque y se reintenta.
+function inScope(c, idx){ return LOAD_ST.includes(normHeader(cellText(c[idx.estado]))); }
+function colLetter(i){ let s = ''; i++; while(i>0){ const m = (i-1)%26; s = String.fromCharCode(65+m)+s; i = Math.floor((i-1)/26); } return s; }
+let SELECT = null;
+const HDR_WARN = [];   // solo las columnas mapeadas (más rápido que traer A:ZZ)
+async function fetchRange(idx, start, end){
+  const table = await limited(()=>gviz('A'+start+':ZZ'+end, SELECT));
+  const size = end - start + 1;
+  const rows = (table.rows||[]).map(r=>r.c||[]);
+  const suspicious = DATE_KEYS.some(k=>{
+    const i = idx[k]; const col = table.cols && table.cols[i];
+    if(i==null || !col || col.type==='date' || col.type==='datetime') return false;
+    const hasText = rows.some(c=>!isEmptyCell(c[i]));
+    return hasText && rows.some(c=>isEmptyCell(c[i]) && inScope(c, idx) && (k==='cpr' || k==='etd' || k==='eta'));
+  });
+  if(suspicious && size > MIN_CHUNK){
+    const mid = start + Math.floor(size/2) - 1;
+    const [a, b] = await Promise.all([fetchRange(idx, start, mid), fetchRange(idx, mid+1, end)]);
+    return a.concat(b);
+  }
+  return rows;
+}
+async function loadData(){
+  const head = await limited(()=>gviz('A2:ZZ2'));
+  const hrow = (head.rows && head.rows[0] && head.rows[0].c) || [];
+  const names = hrow.map(c=>normHeader(cellRaw(c)));
+  const found = {};
+  names.forEach((n,i)=>{ if(n && !(n in found)) found[n] = i; });   // primera aparición (hay 2 "MARITIMA")
+  const idx = {};
+  Object.entries(COLS).forEach(([k,h])=>{ const hit = [].concat(h).find(a=>a in found); if(hit) idx[k] = found[hit]; });
+  // el encabezado de PUERTO DE ORIGEN a veces está vacío: se toma la columna siguiente a SEGURIDAD ELECTRICA/GAS
+  if(idx.puerto==null && found['SEGURIDAD ELECTRICA/GAS']!=null) idx.puerto = found['SEGURIDAD ELECTRICA/GAS']+1;
+  // si alguien pisa el encabezado ESTADO, se toma la columna anterior a COMENTARIOS ESTADO
+  if(idx.estado==null && found['COMENTARIOS ESTADO']!=null){ idx.estado = found['COMENTARIOS ESTADO']-1; HDR_WARN.push('El encabezado de ESTADO (columna '+colLetter(idx.estado)+', fila 2) no dice ESTADO; se usa igual la columna anterior a COMENTARIOS ESTADO. Conviene corregirlo en el Sheet.'); }
+  const missing = REQUIRED.filter(k=>idx[k]==null).map(k=>[].concat(COLS[k])[0]);
+  if(missing.length) throw new Error('No se encontraron las columnas: '+missing.join(', '));
+  const optMissing = ['gl','puerto','mar','prov','modelo','etd0','fwd'].filter(k=>idx[k]==null).map(k=>[].concat(COLS[k])[0]);
+  // pedir solo las columnas usadas; idx pasa a ser la posición dentro de la selección
+  const sel = [...new Set(Object.values(idx))].sort((a,b)=>a-b);
+  // entre backticks: letras como BY / AS / OR son palabras reservadas del query de Google
+  SELECT = 'select '+sel.map(i=>'`'+colLetter(i)+'`').join(',');
+  Object.keys(idx).forEach(k=>{ idx[k] = sel.indexOf(idx[k]); });
+
+  let raw = []; let start = 3; const WAVE = 4;
+  for(let guard=0; guard<100; guard++){
+    const starts = Array.from({length:WAVE}, (_,i)=>start + i*CHUNK);
+    const parts = await Promise.all(starts.map(s=>fetchRange(idx, s, s+CHUNK-1)));
+    let end = false;
+    for(const p of parts){ if(!p.length){ end = true; break; } raw = raw.concat(p); }
+    if(end) break;
+    start += WAVE*CHUNK;
+  }
+  return buildRows(idx, raw, optMissing);
+}
+function buildRows(idx, raw, optMissing){
+  const rows = []; let excl = 0;
+  const g = (c,k)=> idx[k]==null ? '' : cellText(c[idx[k]]);
+  raw.forEach(c=>{
+    const estado = normHeader(g(c,'estado'));
+    if(!LOAD_ST.includes(estado)) return;
+    const producto = normHeader(g(c,'producto')), modelo = normHeader(g(c,'modelo'));
+    if(EXCLUDE_TOKENS.some(t=>producto.includes(t) || modelo.includes(t))){ excl++; return; }
+    const cpr = dateCell(c[idx.cpr]);
+    const gl = idx.gl!=null ? dateLoose(c[idx.gl]) : null;
+    const l1s = maxD([cpr, gl]);
+    const r = {
+      id:g(c,'id'), pi:g(c,'pi'), prov:normHeader(g(c,'prov')), producto, modelo, estado,
+      cant: idx.cant!=null ? numCell(c[idx.cant]) : 0,
+      cpr, gl, l1s, l1src: l1s==null ? '' : (l1s===cpr ? 'CPR' : 'Green Light'),
+      etd:dateCell(c[idx.etd]), eta:dateCell(c[idx.eta]), desp:dateCell(c[idx.desp]), gof:dateCell(c[idx.gof]), ing:dateCell(c[idx.ing]),
+      conts:splitConts(g(c,'cont')), bl:normHeader(g(c,'bl')).replace(/^-$/,''),
+      mar:normMar(g(c,'mar')), puerto:normPuerto(g(c,'puerto')), buque:g(c,'buque')
+    };
+    r.etdOrig = idx.etd0!=null ? dateCell(c[idx.etd0]) : null;      // fecha leída de la nota
+    r.etdObs = g(c,'etd0obs');
+    r.fwd = normHeader(g(c,'fwd')).replace(/^PLUCARGO$/,'PLUSCARGO') || 'SIN FORWARDER';
+    r.etd0 = r.etdOrig!=null ? r.etdOrig : r.etd;                     // sin nota = salió en el ETD previsto
+    r.reprog = r.etdOrig!=null && r.etd!=null && r.etdOrig!==r.etd;
+    r.fiscal = normHeader(g(c,'fiscal')).replace(/NORTTE/,'NORTE');   // nombre del fiscal (vacío = no fue a fiscal)
+    r.contTxt = r.conts.join(' / ');
+    r.v = {}; r.vf = {}; r.dt = {};
+    LEGS.forEach(L=>{
+      r.v[L.k] = null; r.vf[L.k] = null;
+      if(!L.st.includes(r.estado)) return;
+      if(r.estado==='FISCAL' && !r.fiscal) return;
+      r.dt[L.k] = {from:r[L.from], to:r[L.to]};
+      const d = days(r[L.from], r[L.to]);
+      if(L.fx && r.fiscal) r.vf[L.k] = d; else r.v[L.k] = d;
+    });
+    rows.push(r);
+  });
+  return {rows, excl, optMissing, hasEtd0: idx.etd0!=null};
+}
+
+/* ================= unidades ================= */
+function inYear(d){ return d!=null && new Date(d).getUTCFullYear()===YEAR; }
+// contenedor: cada hito = última fecha del contenedor; el tramo se mide cuando todas las filas tienen la fecha de llegada
+function buildContainers(rows){
+  const map = new Map();
+  rows.forEach(r=>unitKeys(r).forEach(k=>{ if(!map.has(k)) map.set(k,{key:k, rows:[]}); map.get(k).rows.push(r); }));
+  const units = [];
+  map.forEach(u=>{
+    const R = u.rows;
+    u.eta = maxD(R.map(r=>r.eta)); u.etd = maxD(R.map(r=>r.etd)); u.etd0 = maxD(R.map(r=>r.etd0));
+    u.reprog = R.some(r=>r.reprog);
+    u.desp = maxD(R.map(r=>r.desp)); u.gof = maxD(R.map(r=>r.gof)); u.ing = maxD(R.map(r=>r.ing));
+    u.l1s = maxD(R.map(r=>r.l1s));
+    u.puerto = modeOf(R.map(r=>r.puerto)) || 'SIN PUERTO';
+    u.mar = modeOf(R.map(r=>r.mar).filter(m=>m!=='SIN DATO')) || 'SIN DATO';
+    u.fwd = modeOf(R.map(r=>r.fwd).filter(f=>f!=='SIN FORWARDER')) || 'SIN FORWARDER';
+    u.bls = uniq(R.map(r=>r.bl)); u.pis = uniq(R.map(r=>r.pi)); u.estados = uniq(R.map(r=>r.estado));
+    u.provs = uniq(R.map(r=>r.prov));
+    u.fiscal = uniq(R.map(r=>r.fiscal)).join(' / ');
+    u.v = {}; u.vf = {}; u.dt = {};
+    LEGS.forEach(L=>{
+      u.v[L.k] = null; u.vf[L.k] = null;
+      const el = R.filter(r=>L.st.includes(r.estado) && (r.estado!=='FISCAL' || r.fiscal));
+      if(!el.length) return;
+      const from = maxD(el.map(r=>r[L.from]));
+      const tos = el.map(r=>r[L.to]);
+      const to = tos.every(t=>t!=null) ? maxD(tos) : null;
+      u.dt[L.k] = {from, to};
+      const d = days(from, to);
+      if(L.fx && u.fiscal) u.vf[L.k] = d; else u.v[L.k] = d;   // contenedor con alguna fila a fiscal → apartado Fiscal
+    });
+    const desps = uniq(R.map(r=>r.desp==null ? 'sin' : String(r.desp)));
+    u.parcReasons = [];
+    if(desps.length>1) u.parcReasons.push('despachos en distintas fechas');
+    if(u.estados.length>1) u.parcReasons.push('estados distintos');
+    u.parcial = u.parcReasons.length>0;
+    units.push(u);
+  });
+  return units;
+}
+
+/* ================= registro de detalle (click) ================= */
+let REG = [];
+function det(fn){ REG.push(fn); return 'data-det="'+(REG.length-1)+'"'; }
+document.addEventListener('click', e=>{
+  const el = e.target.closest('[data-det]');
+  if(!el || el.closest('#det')) return;
+  const fn = REG[+el.dataset.det]; if(fn) fn();
+});
+
+/* ================= columnas de detalle ================= */
+// muestra el valor aunque sea de fiscal (vf); los promedios generales usan solo v
+const LEG_COLS = LEGS.map(L=>({h:L.name, k:L.k, n:true, get:o=>o.v[L.k]!=null ? o.v[L.k] : (o.vf ? o.vf[L.k] : null)}));
+const ROW_COLS = [
+  {h:'ID', get:r=>r.id, t:1}, {h:'PI', get:r=>r.pi, t:1}, {h:'Proveedor', get:r=>r.prov, t:1}, {h:'Producto', get:r=>r.producto, t:1},
+  {h:'Modelo', get:r=>r.modelo, t:1}, {h:'Estado', get:r=>r.estado, t:1}, {h:'Contenedor', get:r=>r.contTxt, t:1}, {h:'BL', get:r=>r.bl, t:1},
+  {h:'Marítima', get:r=>r.mar, t:1}, {h:'Forwarder', get:r=>r.fwd, t:1}, {h:'Fiscal', get:r=>r.fiscal, t:1}, {h:'Puerto', get:r=>r.puerto, t:1},
+  {h:'CPR', get:r=>r.cpr, d:1}, {h:'Green Light', get:r=>r.gl, d:1}, {h:'Inicio L1', get:r=>r.l1s, d:1},
+  {h:'ETD', get:r=>r.etd0, d:1}, {h:'ATD', get:r=>r.etd, d:1}, {h:'ETA', get:r=>r.eta, d:1}, {h:'OFI', get:r=>r.desp, d:1}, {h:'GOF', get:r=>r.gof, d:1}, {h:'DD', get:r=>r.ing, d:1}
+].concat(LEG_COLS, [{h:'Obs. ETD', get:r=>r.etdObs, t:1}]);
+const UNIT_COLS = [
+  {h:'Contenedor', get:u=>u.key, t:1}, {h:'BL', get:u=>u.bls.join(' / '), t:1}, {h:'PIs', get:u=>u.pis.length, n:true, i:1},
+  {h:'Marítima', get:u=>u.mar, t:1}, {h:'Forwarder', get:u=>u.fwd, t:1}, {h:'Fiscal', get:u=>u.fiscal, t:1}, {h:'Puerto', get:u=>u.puerto, t:1}, {h:'Estado', get:u=>u.estados.join(' / '), t:1},
+  {h:'Inicio L1 (últ.)', get:u=>u.l1s, d:1}, {h:'ETD', get:u=>u.etd0, d:1}, {h:'ATD', get:u=>u.etd, d:1}, {h:'ETA', get:u=>u.eta, d:1},
+  {h:'OFI (últ.)', get:u=>u.desp, d:1}, {h:'GOF (últ.)', get:u=>u.gof, d:1}, {h:'DD (últ.)', get:u=>u.ing, d:1}
+].concat(LEG_COLS, [{h:'Parcial', get:u=>u.parcial ? u.parcReasons.join(', ') : '', t:1}]);
+
+function cellOut(col, o){
+  const v = col.get(o);
+  if(col.d) return {txt:fmtD(v), cls:''};
+  if(col.n){
+    if(v==null || v==='') return {txt:'—', cls:'zero'};
+    if(col.i) return {txt:fmtInt(v), cls:''};
+    return {txt:(Number.isInteger(v) ? fmtInt(v) : fmtDays(v)), cls:v<0 ? 'neg' : ''};
+  }
+  return {txt:v==null ? '' : String(v), cls:'txt'};
+}
+
+/* ================= modal ================= */
+const MOD = {stack:[], sort:null, q:''};
+function openDet(view, push){
+  if(!push) MOD.stack = [];
+  MOD.stack.push(view); MOD.sort = view.sort || null; MOD.q = '';
+  document.getElementById('detQ').value = '';
+  document.getElementById('det').hidden = false;
+  renderDet();
+}
+function curView(){ return MOD.stack[MOD.stack.length-1]; }
+function filteredItems(){
+  const v = curView(); const q = MOD.q.trim().toUpperCase();
+  let items = v.items;
+  if(q) items = items.filter(o=>v.cols.some(c=>{ const x = c.get(o); return x!=null && (c.d ? fmtD(x) : String(x)).toUpperCase().includes(q); }));
+  if(MOD.sort){
+    const c = v.cols[MOD.sort.i], dir = MOD.sort.dir;
+    items = items.slice().sort((a,b)=>{
+      let x = c.get(a), y = c.get(b);
+      if(x==null || x==='') return 1; if(y==null || y==='') return -1;
+      return (typeof x==='number' && typeof y==='number' ? x-y : String(x).localeCompare(String(y)))*dir;
+    });
+  }
+  return items;
+}
+function renderDet(){
+  const v = curView();
+  document.getElementById('detTitle').textContent = v.title;
+  document.getElementById('detSub').textContent = v.sub || '';
+  document.getElementById('detBack').style.display = MOD.stack.length>1 ? '' : 'none';
+  const items = filteredItems();
+  let h = '<thead><tr>'+v.cols.map((c,i)=>'<th class="'+(c.t?'txt ':'')+(MOD.sort && MOD.sort.i===i?'on ':'')+(v.hl && c.k===v.hl?'hl':'')+'" data-sort="'+i+'">'+escHtml(c.h)+(MOD.sort && MOD.sort.i===i ? (MOD.sort.dir>0?' ▲':' ▼') : '')+'</th>').join('')+'</tr></thead><tbody>';
+  items.forEach((o,ri)=>{
+    h += '<tr'+(v.drill ? ' data-row="'+ri+'" style="cursor:pointer"' : '')+'>'+v.cols.map(c=>{ const x = cellOut(c,o); return '<td class="'+x.cls+(v.hl && c.k===v.hl?' hl':'')+'">'+escHtml(x.txt)+'</td>'; }).join('')+'</tr>';
+  });
+  h += '</tbody>';
+  const legCols = v.cols.map((c,i)=>c.k ? i : -1).filter(i=>i>=0);
+  if(legCols.length){
+    h += '<tfoot><tr>'+v.cols.map((c,i)=>{
+      if(i===0) return '<td class="txt">Promedio · '+fmtInt(items.length)+' registros</td>';
+      if(!c.k) return '<td></td>';
+      return '<td class="'+(v.hl && c.k===v.hl?'hl':'')+'">'+fmtDays(legAvg(legOf(c.k), items.map(o=>c.get(o))))+'</td>';
+    }).join('')+'</tr></tfoot>';
+  }
+  const t = document.getElementById('detTable'); t.innerHTML = h;
+  t.querySelectorAll('th[data-sort]').forEach(th=>th.onclick = ()=>{
+    const i = +th.dataset.sort; MOD.sort = (MOD.sort && MOD.sort.i===i) ? {i, dir:-MOD.sort.dir} : {i, dir:1}; renderDet();
+  });
+  if(v.drill) t.querySelectorAll('tr[data-row]').forEach(tr=>tr.onclick = ()=>{ const o = items[+tr.dataset.row]; openDet(v.drill(o), true); });
+}
+document.getElementById('detClose').onclick = ()=>{ document.getElementById('det').hidden = true; };
+document.getElementById('det').addEventListener('click', e=>{ if(e.target.id==='det') e.currentTarget.hidden = true; });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') document.getElementById('det').hidden = true; });
+document.getElementById('detBack').onclick = ()=>{ MOD.stack.pop(); MOD.sort = curView().sort || null; MOD.q=''; document.getElementById('detQ').value=''; renderDet(); };
+document.getElementById('detQ').oninput = e=>{ MOD.q = e.target.value; renderDet(); };
+document.getElementById('detXls').onclick = ()=>{
+  const v = curView(); const items = filteredItems();
+  let h = '<table border="1"><tr>'+v.cols.map(c=>'<th>'+escHtml(c.h)+'</th>').join('')+'</tr>';
+  items.forEach(o=>{ h += '<tr>'+v.cols.map(c=>{ const x = c.get(o); if(c.d) return '<td>'+fmtD(x)+'</td>'; if(c.n) return '<td>'+(x==null?'':String(Math.round(x*10)/10).replace('.',','))+'</td>'; return '<td style="mso-number-format:\'\\@\'">'+escHtml(x)+'</td>'; }).join('')+'</tr>'; });
+  h += '</table>';
+  const blob = new Blob(['\ufeff<html><head><meta charset="utf-8"></head><body>'+h+'</body></html>'], {type:'application/vnd.ms-excel'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = v.title.replace(/[^\wáéíóúñÁÉÍÓÚÑ -]+/g,'').trim().slice(0,80)+'.xls'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+};
+function rowsView(title, rows, hl, sub){
+  return {title, sub: sub || (fmtInt(rows.length)+' filas del Drive'), cols:ROW_COLS, items:rows, hl, sort: hl ? {i:ROW_COLS.findIndex(c=>c.k===hl), dir:-1} : null};
+}
+function unitsView(title, units, hl, sub){
+  return {title, sub: sub || (fmtInt(units.length)+' contenedores · click en uno = sus filas'), cols:UNIT_COLS, items:units, hl,
+    sort: hl ? {i:UNIT_COLS.findIndex(c=>c.k===hl), dir:-1} : null,
+    drill: u=>rowsView('Contenedor '+u.key, u.rows, hl)};
+}
+
+/* ================= render: tiempos (PI / contenedor) ================= */
+const T_MONTH = {pi:null, cont:null};   // mes de ETA abierto desde la tabla mensual (null = vista anual)
+function goTimesMonth(mode, k){ T_MONTH[mode] = k; renderTimes(mode); window.scrollTo({top:0, behavior:'smooth'}); }
+function renderTimes(mode){
+  const root = document.getElementById('tab-'+mode);
+  const isPI = mode==='pi';
+  const allUnits = isPI ? ROWS.filter(r=>inYear(r.eta)) : buildContainers(ROWS).filter(u=>inYear(u.eta));
+  const mSel = T_MONTH[mode];
+  // vista mensual: mismas tarjetas, solo ETA de ese mes
+  const units = mSel ? allUnits.filter(u=>monthKey(u.eta)===mSel) : allUnits;
+  const sfx = mSel ? ' · ETA '+monthLabel(mSel) : '';
+  const open = (title, list, hl)=> isPI ? openDet(rowsView(title+sfx, list, hl)) : openDet(unitsView(title+sfx, list, hl));
+  const unitWord = isPI ? 'filas del Drive' : 'contenedores';
+  let h = '';
+  if(mSel) h += '<div style="display:flex;align-items:center;gap:14px;margin:0 0 10px"><button class="btn2" '+det(()=>goTimesMonth(mode, null))+'>← Volver al año</button>'
+    + '<div style="font-size:18px;font-weight:700;color:var(--brand-navy)">'+monthLabel(mSel)+' <small style="font-size:12.5px;font-weight:500;color:var(--muted)">· ETA del mes · '+fmtInt(units.length)+' '+unitWord+'</small></div></div>';
+  h += '<div class="scope">ETA <b>'+(mSel ? monthLabel(mSel) : YEAR)+'</b> · '+(isPI
+      ? 'cálculo <b>por fila del Drive</b> (una PI parcializada aporta cada parte por separado)'
+      : 'cálculo <b>por contenedor</b>: cada hito toma la <b>última fecha</b> del contenedor; un tramo se mide cuando todas sus filas tienen la fecha de llegada')
+    +' · fechas futuras no cuentan · tramos negativos fuera del promedio'+(mSel ? '' : ' (ver “Revisar”)')+'</div>';
+
+  // tarjetas por tramo
+  // trimestres de ETD presentes (los de otro año llevan el año, ej. T4·25)
+  const qOf = u=>{ if(u.etd==null) return null; const x = new Date(u.etd); return x.getUTCFullYear()*10 + Math.floor(x.getUTCMonth()/3)+1; };
+  const qLabel = q=>{ const y = Math.floor(q/10), n = q%10; return 'T'+n+(y===YEAR ? '' : '·'+String(y).slice(2)); };
+  const qKeys = [...new Set(units.map(qOf).filter(q=>q!=null))].sort();
+  [1,2,3,4].forEach(n=>{ if(!qKeys.includes(YEAR*10+n)) qKeys.push(YEAR*10+n); }); qKeys.sort();
+  h += '<div class="sec-t">Promedio de días por tramo <small style="text-transform:none;font-weight:500;color:var(--muted)">('+(mSel ? 'click en la tarjeta = '+unitWord : 'click en la tarjeta = por trimestre de ATD')+')</small></div><div class="cards">';
+  LEGS.filter(L=>!L.extra).forEach(L=>{
+    const list = units.filter(u=>okV(L, u.v[L.k]));
+    const a = avg(list.map(u=>u.v[L.k]), L.neg);
+    // popup: promedio por trimestre de ETD; click en un trimestre = sus filas / contenedores
+    const qItems = qKeys.map(q=>{
+      const ql = list.filter(u=>qOf(u)===q);
+      return {lab:qLabel(q)+(Math.floor(q/10)===YEAR ? ' '+YEAR : ''), list:ql, a:avg(ql.map(u=>u.v[L.k]), L.neg), y:Math.floor(q/10)};
+    }).filter(x=>x.list.length || x.y===YEAR);
+    const sinEtd = list.filter(u=>qOf(u)==null);
+    if(sinEtd.length) qItems.push({lab:'Sin ETD', list:sinEtd, a:avg(sinEtd.map(u=>u.v[L.k]), L.neg)});
+    qItems.push({lab:'Total', list, a, tot:true});
+    const qView = ()=>({title:L.name+' · '+L.desc+' — por trimestre de ATD', sub:'Click en un trimestre = '+unitWord+' de ese trimestre',
+      cols:[{h:'Trimestre ATD', get:x=>x.lab, t:1}, {h:'Promedio días', get:x=>x.a, n:true}], items:qItems,
+      drill:x=>(isPI ? rowsView : unitsView)(L.name+' · ATD '+x.lab+' — '+unitWord, x.list, L.k)});
+    h += '<div class="card'+(L.k==='L1'?' hero':'')+'" '+det(()=> mSel ? open(L.name+' · '+L.desc+' — '+unitWord, list, L.k) : openDet(qView()))+'>'
+      + '<div class="card-label">'+L.name+'</div><div class="card-value">'+fmtDays(a)+' <small>días</small></div>'
+      + '<div class="card-sub">'+L.desc+'<br><small>'+L.st.filter(s=>!L.fx || s!=='FISCAL').map(s=>s.charAt(0)+s.slice(1).toLowerCase()).join(' · ')+(L.fx?' · sin fiscal':'')+'</small></div></div>';
+  });
+  h += '</div>';
+
+  // apartado Fiscal (solo Por PI): cargas con nombre en la columna FISCAL (fuera del promedio general de L3–L4)
+  const FX = LEGS.filter(L=>L.fx);
+  const fisU = units.filter(u=>FX.some(L=>u.vf[L.k]!=null));
+  if(isPI && fisU.length){
+    const fOpen = open;
+    h += '<div class="sec-t">Cargas a fiscal <small style="text-transform:none;font-weight:500;color:var(--muted)">(columna FISCAL con nombre · Entregado / Oficializado / Fiscal · fuera del promedio general de L4–L6)</small></div><div class="cards">';
+    FX.forEach(L=>{
+      const list = fisU.filter(u=>okV(L, u.vf[L.k]));
+      h += '<div class="card" style="border-color:#8a5a00;background:#fff6e0" '+det(()=>fOpen('Fiscal · '+L.name+' · '+L.desc+' — '+unitWord, list, L.k))+'>'
+        + '<div class="card-label" style="color:#8a5a00">'+L.name+' fiscal</div><div class="card-value" style="color:#8a5a00">'+fmtDays(avg(list.map(u=>u.vf[L.k])))+' <small>días</small></div>'
+        + '<div class="card-sub">'+L.desc+'</div></div>';
+    });
+    h += '</div>';
+  }
+
+  // tarjetas por puerto / marítima para un tramo
+  const groupCards = (lk, key, title, sub)=>{
+    const L = legOf(lk);
+    const groups = {};
+    units.filter(u=>okV(L, u.v[lk])).forEach(u=>{ (groups[u[key]] = groups[u[key]] || []).push(u); });
+    const ents = Object.entries(groups).sort((a,b)=>{
+      const sa = /^SIN /.test(a[0]), sb = /^SIN /.test(b[0]); if(sa!==sb) return sa ? 1 : -1; return b[1].length - a[1].length; });
+    let s = '<div class="sec-t">'+title+' <small style="text-transform:none;font-weight:500;color:var(--muted)">('+sub+')</small></div><div class="cards sm">';
+    if(!ents.length) s += '<div class="card"><div class="card-sub">Sin datos</div></div>';
+    ents.forEach(([k,list])=>{
+      s += '<div class="card" '+det(()=>open(L.name+' · '+k+' — '+unitWord, list, lk))+'><div class="card-label" title="'+escHtml(k)+'">'+escHtml(k)+'</div>'
+        + '<div class="card-value">'+fmtDays(avg(list.map(u=>u.v[lk]), L.neg))+' <small>días</small></div></div>';
+    });
+    return s + '</div>';
+  };
+  h += groupCards('L3','puerto','L3 por puerto de origen','ATD → ETA');
+  h += groupCards('L3','mar','L3 por marítima','ATD → ETA');
+
+  // atraso de salida: ETD real − ETD original (nota de la celda ETD)
+  if(META.hasEtd0){
+    const AS = legOf('AS');
+    const asAll = units.filter(u=>u.v.AS!=null);          // embarques con ETD (salidos)
+    const late = asAll.filter(u=>okV(AS, u.v.AS));         // solo los que salieron después del ETD original
+    h += '<div class="sec-t" style="margin-top:6px">Atraso de salida del buque <small style="text-transform:none;font-weight:500;color:var(--muted)">(ATD − ETD · solo atrasados: en fecha y adelantados no cuentan)</small></div><div class="cards">'
+      + '<div class="card hero" '+det(()=>open('Atrasados — '+unitWord, late, 'AS'))+'><div class="card-label">% atrasados</div><div class="card-value">'+(asAll.length ? Math.round(late.length/asAll.length*100) : 0)+'<small>%</small></div><div class="card-sub">ATD posterior al ETD</div></div>'
+      + '<div class="card" '+det(()=>open('Atrasados — '+unitWord, late, 'AS'))+'><div class="card-label">Atraso promedio</div><div class="card-value">'+fmtDays(avg(late.map(u=>u.v.AS)))+' <small>días</small></div><div class="card-sub">de los atrasados</div></div>'
+      + '</div>';
+    h += groupCards('AS','puerto','Atraso de salida por puerto de origen','promedio días de los atrasados');
+    h += groupCards('AS','mar','Atraso de salida por marítima','promedio días de los atrasados');
+  }
+  h += '<div class="hint">Tip: click en cualquier tarjeta o fila para ver el detalle (con exportación a Excel).</div>';
+  if(mSel){ root.innerHTML = h; return; }   // la vista del mes no lleva tabla mensual ni Revisar
+
+  // promedio por mes de ETA
+  const byM = {};
+  units.forEach(u=>{ const k = monthKey(u.eta); (byM[k] = byM[k] || []).push(u); });
+  const mKeys = Object.keys(byM).sort();
+  const mLegs = LEGS.filter(L=>!L.extra || META.hasEtd0);
+  h += '<div class="panel"><h2>Promedio de días por mes de ETA</h2><div class="sub">Click en el mes = tarjetas de ese mes · click en una celda = '+unitWord+' de ese mes y tramo.</div><div class="tw"><table class="rt"><thead><tr><th>Mes ETA</th>'
+    + mLegs.map(L=>'<th>'+L.name+'<br><small>'+L.desc+'</small></th>').join('')+'</tr></thead><tbody>';
+  mKeys.forEach(k=>{
+    h += '<tr'+(k===monthKey(TODAY)?' class="cur"':'')+'><td '+det(()=>goTimesMonth(mode, k))+' style="font-weight:700;color:var(--brand-navy);text-decoration:underline">'+monthLabel(k)+'</td>'+mLegs.map(L=>{
+      const list = byM[k].filter(u=>okV(L, u.v[L.k]));
+      if(!list.length) return '<td class="zero">—</td>';
+      return '<td '+det(()=>open(L.name+' · '+monthLabel(k)+' — '+unitWord, list, L.k))+'>'+fmtDays(avg(list.map(u=>u.v[L.k]), L.neg))+'</td>';
+    }).join('')+'</tr>';
+  });
+  h += '<tr class="tot"><td>'+YEAR+'</td>'+mLegs.map(L=>'<td>'+fmtDays(legAvg(L, units.map(u=>u.v[L.k])))+'</td>').join('')+'</tr>';
+  h += '</tbody></table></div></div>';
+
+  // revisar: tramos negativos
+  const negs = LEGS.filter(L=>!L.pos).map(L=>({L, list:units.filter(u=>u.v[L.k]!=null && !okV(L, u.v[L.k]))})).filter(x=>x.list.length);
+  h += '<div class="panel"><h2>Revisar — tramos con días negativos</h2><div class="sub">La fecha de llegada es anterior a la de inicio. Quedan fuera de los promedios. Click = '+unitWord+'.</div>';
+  if(!negs.length) h += '<div class="sub" style="color:var(--text-secondary)">Sin casos.</div>';
+  else {
+    h += '<div class="tw"><table class="rt"><thead><tr><th>Tramo</th><th>'+(isPI?'Filas':'Contenedores')+'</th><th>Promedio (negativo)</th></tr></thead><tbody>';
+    negs.forEach(x=>{ h += '<tr '+det(()=>open('Revisar · '+x.L.name+' '+x.L.desc+' negativo', x.list, x.L.k))+'><td>'+x.L.name+' · '+x.L.desc+'</td><td>'+fmtInt(x.list.length)+'</td><td class="neg">'+fmtDays(x.list.reduce((a,u)=>a+u.v[x.L.k],0)/x.list.length)+'</td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  h += '</div>';
+
+  root.innerHTML = h;
+}
+
+/* ================= render: volumen ================= */
+function countKeys(rows){
+  const c = new Set(), b = new Set();
+  rows.forEach(r=>{ unitKeys(r).forEach(k=>c.add(k)); if(r.bl) b.add(r.bl); });
+  return {c:c.size, b:b.size};
+}
+function renderVol(){
+  const root = document.getElementById('tab-vol');
+  const rows = ROWS.filter(r=>SCOPE.includes(r.estado) && r.eta!=null && new Date(r.eta).getUTCFullYear()>=YEAR);
+  const months = [];
+  if(rows.length){
+    const maxK = monthKey(maxD(rows.map(r=>r.eta)));
+    let y = YEAR, m = 1;
+    while(true){ const k = y+'-'+String(m).padStart(2,'0'); months.push(k); if(k>=maxK) break; m++; if(m>12){ m=1; y++; } }
+  }
+  if(VOL_MONTH && !months.includes(VOL_MONTH)) VOL_MONTH = null;
+  const SEG_ST = ['ENTREGADO','OFICIALIZADO','ARRIBADO','ON SEA','BOOKING'];   // de abajo hacia arriba
+  // tramos por estado; mk = acción al click en el tramo (opcional)
+  const segsFor = (rs, isBL, mk)=> SEG_ST.map(s=>{
+    const sub = rs.filter(r=>r.estado===s); const k = countKeys(sub);
+    return {n:isBL ? k.b : k.c, color:ST_COLOR[s], click: mk ? ()=>mk(s, sub) : null};
+  });
+  const stLeg = '<div class="lg">'+SEG_ST.slice().reverse().map(s=>'<span><i style="background:'+ST_COLOR[s]+'"></i>'+stLabel(s)+'</span>').join('')+'</div>';
+
+  let h = '<div class="scope">Conteo de <b>contenedores únicos</b> y <b>BL únicos</b> por <b>ETA</b> (Booking / On Sea / Arribado / Oficializado / Entregado). '
+    + 'Filas sin nro. de contenedor cuentan por su BL. Un contenedor con filas en dos estados aparece en ambos.</div>';
+
+  // tarjetas: contenedores del año y promedio mensual (total / 12)
+  const yearRows = rows.filter(r=>inYear(r.eta));
+  const yUnits = buildContainers(yearRows);
+  const yOpen = ()=>openDet(unitsView('Contenedores ETA '+YEAR, yUnits));
+  const mRows = VOL_MONTH ? rows.filter(r=>monthKey(r.eta)===VOL_MONTH) : [];
+  if(VOL_MONTH){
+    // pantalla del mes: contenedores y BL de ese mes
+    const mU = buildContainers(mRows), mB = countKeys(mRows).b;
+    h += '<div class="cards">'
+      + '<div class="card hero" '+det(()=>openDet(unitsView('Contenedores ETA '+monthLabel(VOL_MONTH), mU)))+'><div class="card-label">Contenedores '+monthLabel(VOL_MONTH)+'</div><div class="card-value">'+fmtInt(mU.length)+'</div><div class="card-sub">únicos por ETA · 5 estados</div></div>'
+      + '<div class="card" '+det(()=>openDet(rowsView('BL ETA '+monthLabel(VOL_MONTH)+' — filas', mRows)))+'><div class="card-label">BL '+monthLabel(VOL_MONTH)+'</div><div class="card-value">'+fmtInt(mB)+'</div><div class="card-sub">BL únicos por ETA</div></div>'
+      + '</div>';
+  } else
+  h += '<div class="cards">'
+    + '<div class="card hero" '+det(yOpen)+'><div class="card-label">Contenedores '+YEAR+'</div><div class="card-value">'+fmtInt(yUnits.length)+'</div><div class="card-sub">únicos por ETA · 5 estados</div></div>'
+    + '<div class="card" '+det(yOpen)+'><div class="card-label">Promedio mensual</div><div class="card-value">'+fmtDays(yUnits.length/12).replace(/,0$/,'')+'</div><div class="card-sub">contenedores por mes (total / 12)</div></div>'
+    + '</div>';
+
+  h += '<div class="panel" id="volChart">';
+  if(!VOL_MONTH){
+    // vista mensual: 2 barras por mes (contenedores y BL), apiladas por estado
+    const groups = months.map(k=>{
+      const rs = rows.filter(r=>monthKey(r.eta)===k);
+      const go = ()=>{ VOL_MONTH = k; renderVol(); scrollVol(); };
+      return {label:monthShort(k), bars:[{tag:'Cont.', segs:segsFor(rs,false), click:go}, {tag:'BL', segs:segsFor(rs,true), click:go}]};
+    });
+    h += '<h2>Contenedores y BL por mes (ETA)</h2><div class="sub">Cada mes: barra de contenedores y barra de BL, apiladas por estado. Click en una barra = semanas de ese mes.</div>'
+      + stLeg + barChart(groups, {px:260});
+  } else {
+    // vista semanal del mes elegido (lunes a domingo, cortada en el borde del mes)
+    const groups = weeksOfMonth(VOL_MONTH).map(w=>{
+      const rs = rows.filter(r=>r.eta>=w.start && r.eta<=w.end);
+      const p = w.label.split(' · ');
+      const allC = ()=>openDet(unitsView(w.label+' — contenedores', buildContainers(rs)));
+      const allB = ()=>openDet(rowsView(w.label+' — filas (BL)', rs));
+      return {label:p[0], sub:p[1], bars:[
+        {tag:'Cont.', segs:segsFor(rs,false,(s,sub)=>openDet(unitsView(w.label+' · '+stLabel(s), buildContainers(sub)))), totClick:allC},
+        {tag:'BL',    segs:segsFor(rs,true, (s,sub)=>openDet(rowsView(w.label+' · '+stLabel(s)+' — filas (BL)', sub))), totClick:allB}]};
+    });
+    h += '<div class="tools" style="padding-top:12px"><button class="btn2" id="volBack">← Volver a meses</button></div>'
+      + '<h2 style="padding-top:2px">'+monthLabel(VOL_MONTH)+' · por semana (ETA)</h2><div class="sub">Semanas lunes a domingo, cortadas en el borde del mes. Click en un tramo = lista de ese estado · click en el total = lista de la semana.</div>'
+      + stLeg + barChart(groups, {px:260});
+  }
+  h += '</div>';
+
+  // forwarder: % de contenedores únicos (5 estados), anual + tarjetas mensuales + evolución
+  const yg = fwdGroups(yearRows);
+  const agents = yg.ents.map(e=>e[0]);
+  months.forEach(k=>fwdGroups(rows.filter(r=>monthKey(r.eta)===k)).ents.forEach(([a])=>{ if(!agents.includes(a)) agents.push(a); }));
+  const aColor = a=>FWD_COLOR[a] || FWD_EXTRA[(agents.filter(x=>!FWD_COLOR[x]).indexOf(a)) % FWD_EXTRA.length];
+  const pctTxt = (n,tot)=> tot ? (n/tot*100).toLocaleString('es-AR',{maximumFractionDigits:n/tot<0.01?1:0})+'%' : '0%';
+
+  h += '<div class="panel"><h2>Contenedores por forwarder</h2><div class="sub">Contenedores únicos en Entregado / Oficializado / Arribado / On Sea / Booking, por ETA. Click = detalle.</div>';
+  // anual (o del mes, en la pantalla del mes)
+  const fg = VOL_MONTH ? fwdGroups(mRows) : yg;
+  const fLab = VOL_MONTH ? monthLabel(VOL_MONTH) : 'Año '+YEAR;
+  h += '<div class="sec-t" style="margin:4px 18px 6px">'+fLab+' <small style="text-transform:none;font-weight:500;color:var(--muted)">('+fmtInt(fg.tot)+' contenedores)</small></div><div class="cards" style="padding:0 18px">';
+  if(!fg.tot) h += '<div class="card"><div class="card-sub">Sin contenedores</div></div>';
+  fg.ents.forEach(([a,list])=>{
+    h += '<div class="card'+(a===fg.ents[0][0]?' hero':'')+'" '+det(()=>openDet(unitsView('Forwarder '+a+' · '+fLab, list)))+'><div class="card-label">'+escHtml(a)+'</div>'
+      + '<div class="card-value">'+pctTxt(list.length, fg.tot).replace('%','<small>%</small>')+'</div><div class="card-sub">'+fmtInt(list.length)+(list.length===1?' contenedor':' contenedores')+'</div></div>';
+  });
+  h += '</div>';
+  if(VOL_MONTH) h += '</div>';   // pantalla del mes: sin evolución ni tarjetas por mes
+  else {
+  const mFwd = months.map(k=>({k, g:fwdGroups(rows.filter(r=>monthKey(r.eta)===k))}));
+  // evolución: barras 100% por mes (hover = agente)
+  const evo = mFwd.map(({k,g})=>({label:monthShort(k), bars:[{tag:'cont.', totTxt:g.tot ? fmtInt(g.tot) : '',
+    segs:agents.slice().reverse().map(a=>{ const e = g.ents.find(x=>x[0]===a); const n = e ? e[1].length : 0;
+      return {n, color:aColor(a), txt:pctTxt(n,g.tot), tip:a+' · '+monthShort(k)+' · '+pctTxt(n,g.tot)+' · '+fmtInt(n)+' cont.',
+        click: n ? ()=>openDet(unitsView('Forwarder '+a+' · '+monthLabel(k), e[1])) : null}; })}]}));
+  h += '<div class="sec-t" style="margin:10px 18px 6px">Evolución mensual <small style="text-transform:none;font-weight:500;color:var(--muted)">(% de contenedores por agente en cada mes · arriba: total de contenedores del mes · mouse encima = agente)</small></div>'
+    + '<div class="lg">'+agents.map(a=>'<span><i style="background:'+aColor(a)+'"></i>'+escHtml(a)+'</span>').join('')+'</div>'
+    + barChart(evo, {px:220, pct:true, wide:true});
+  // mensuales
+  h += '<div class="sec-t" style="margin:4px 18px 6px">Por mes <small style="text-transform:none;font-weight:500;color:var(--muted)">(click en un mes = % de cada agente)</small></div><div class="cards sm" style="padding:0 18px">';
+  mFwd.forEach(({k,g})=>{
+    const view = ()=>({title:'Forwarder · '+monthLabel(k), sub:fmtInt(g.tot)+' contenedores · click en un agente = sus contenedores',
+      cols:[{h:'Forwarder', get:x=>x[0], t:1}, {h:'Contenedores', get:x=>x[1].length, n:true, i:1}, {h:'% del mes', get:x=>g.tot ? Math.round(x[1].length/g.tot*1000)/10 : 0, n:true}],
+      items:g.ents, drill:x=>unitsView('Forwarder '+x[0]+' · '+monthLabel(k), x[1])});
+    h += '<div class="card fm"'+(g.tot ? ' '+det(()=>openDet(view())) : '')+'><div class="card-label">'+monthLabel(k)+'</div>'
+      + (g.tot ? g.ents.map(([a,list])=>'<div class="fm-r"><span><i style="background:'+aColor(a)+'"></i>'+escHtml(a)+'</span><span><b>'+pctTxt(list.length,g.tot)+'</b> · '+fmtInt(list.length)+'</span></div>').join('')
+               : '<div class="card-sub">Sin contenedores</div>')
+      + (g.tot ? '<div class="card-sub">'+fmtInt(g.tot)+' contenedores</div>' : '')+'</div>';
+  });
+  h += '</div></div>';
+  }
+
+  root.innerHTML = h;
+  const back = document.getElementById('volBack'); if(back) back.onclick = ()=>{ VOL_MONTH = null; renderVol(); scrollVol(); };
+}
+function scrollVol(){ window.scrollTo({top:0, behavior:'smooth'}); }
+const FWD_COLOR = {'PLUSCARGO':'#15335c', 'ALTA':'#1f9e89', 'SIN FORWARDER':'#a9a79f'};
+const FWD_EXTRA = ['#c2693b','#7a5cc7','#d4a017','#3a86c8'];
+function fwdGroups(rs){
+  const us = buildContainers(rs); const g = {};
+  us.forEach(u=>{ (g[u.fwd] = g[u.fwd] || []).push(u); });
+  const ents = Object.entries(g).sort((a,b)=>{ const sa = a[0]==='SIN FORWARDER', sb = b[0]==='SIN FORWARDER'; if(sa!==sb) return sa ? 1 : -1; return b[1].length - a[1].length; });
+  return {tot:us.length, ents};
+}
+// gráfico de barras: groups = [{label, sub, bars:[{tag, segs:[{n,color,txt,click}], click, totClick, totTxt}]}]
+// los números van siempre dentro del tramo (alto mínimo para que se lean) y el total arriba
+function barChart(groups, opt){
+  const PX = opt.px || 240, MINH = 18;
+  const max = Math.max(1, ...groups.flatMap(g=>g.bars.map(b=>b.segs.reduce((a,s)=>a+s.n,0))));
+  let h = '<div class="gb'+(opt.wide?' wide':'')+'">';
+  groups.forEach(g=>{
+    h += '<div class="gb-g"><div class="gb-bars">';
+    g.bars.forEach(b=>{
+      const tot = b.segs.reduce((a,s)=>a+s.n,0);
+      h += '<div class="gb-b"'+(b.click ? ' '+det(b.click) : '')+'>'
+        + '<div class="gb-tot"'+(b.totClick && tot ? ' '+det(b.totClick) : '')+'>'+(b.totTxt!=null ? b.totTxt : (tot ? fmtInt(tot) : '0'))+'</div><div class="gb-s">'
+        + b.segs.filter(s=>s.n).map(s=>'<span style="height:'+Math.max(MINH, opt.pct ? s.n/tot*PX : s.n/max*PX).toFixed(1)+'px;background:'+s.color+'"'+(s.tip ? ' title="'+escHtml(s.tip)+'"' : '')+(s.click ? ' '+det(s.click) : '')+'>'+(s.txt!=null ? s.txt : fmtInt(s.n))+'</span>').join('')
+        + '</div></div>';
+    });
+    h += '</div><div class="gb-bars" style="border:none">'+g.bars.map(b=>'<div class="gb-b"><div class="gb-tag">'+(b.tag||'')+'</div></div>').join('')+'</div>'
+      + '<div class="gb-lab">'+g.label+'</div>'+(g.sub ? '<div class="gb-sub">'+g.sub+'</div>' : '')+'</div>';
+  });
+  return h + '</div>';
+}
+
+/* ================= orquestación ================= */
+function renderAll(){
+  REG = [];
+  renderTimes('pi'); renderTimes('cont'); renderVol();
+}
+function showTab(t){
+  TAB = t; try{ localStorage.setItem(LS_TAB, t); }catch(e){}
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===t));
+  ['pi','cont','vol'].forEach(k=>document.getElementById('tab-'+k).style.display = k===t ? '' : 'none');
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick = ()=>showTab(b.dataset.tab));
+
+async function refresh(){
+  const btn = document.getElementById('btnLoad'); const st = document.getElementById('loadStatus');
+  btn.disabled = true; st.textContent = 'Cargando…';
+  try{
+    const res = await loadData();
+    ROWS = res.rows; META = res;
+    const now = new Date();
+    st.textContent = 'Actualizado '+now.toLocaleDateString('es-AR')+' '+now.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('empty').style.display = 'none';
+    document.getElementById('view').style.display = '';
+    const w = document.getElementById('warn');
+    const msgs = [];
+    if(!res.hasEtd0) msgs.push('Falta la columna ETD ORIGINAL en el Sheet: instalar AppsScript_ETD_Original.gs (lee la nota de la celda ETD). Mientras tanto L1 llega al ETD real y no se muestra el atraso de salida.');
+    const other = res.optMissing.filter(x=>x!=='ETD ORIGINAL');
+    HDR_WARN.forEach(m=>msgs.push(m)); HDR_WARN.length = 0;
+    if(other.length) msgs.push('No se encontraron columnas opcionales: '+other.join(', '));
+    if(msgs.length){ w.style.display = ''; w.innerHTML = msgs.map(escHtml).join('<br>'); } else w.style.display = 'none';
+    const nFisc = ROWS.filter(r=>r.fiscal && inYear(r.eta)).length;
+    document.getElementById('status').textContent = fmtInt(ROWS.filter(r=>SCOPE.includes(r.estado)).length)+' filas en estados Entregado / Booking / On Sea / Arribado / Oficializado (+ Fiscal) · '
+      + fmtInt(ROWS.filter(r=>inYear(r.eta)).length)+' con ETA '+YEAR+(nFisc ? ' · '+fmtInt(nFisc)+' a fiscal (fuera de L4–L6)' : '')+' · excluidas '+fmtInt(res.excl)+' filas de repuestos / cajas vacías / muestras';
+    renderAll();
+  }catch(e){
+    st.textContent = 'Error';
+    const em = document.getElementById('empty'); em.style.display = ''; em.textContent = 'No se pudieron cargar los datos: '+e.message;
+  }finally{ btn.disabled = false; }
+}
+document.getElementById('btnLoad').onclick = refresh;
+document.getElementById('foot').innerHTML =
+  'Fuente: Google Sheet '+SHEET.name+', solapa STATUS COMEX. '
+  + 'ETD = ETD original (primera fecha de la nota de la celda ETD, columna ETD ORIGINAL; sin nota = ETD del Sheet) · ATD = ETD del Sheet · OFI = fecha despacho · GOF = GOF - salida de puerto · DD = delivery date - ingreso depósito. '
+  + 'L1 = la más reciente entre CPR y Green Light Planning → ETD · L2 = ETD → ATD · L3 = ATD → ETA · L4 = ETA → OFI · L5 = OFI → GOF · L6 = GOF → DD. '
+  + 'Días corridos. Solo cuentan tramos cuya fecha de llegada ya pasó. Marítima = primera columna MARITIMA del Sheet.';
+try{ const t = localStorage.getItem(LS_TAB); if(t && ['pi','cont','vol'].includes(t)) showTab(t); }catch(e){}
+refresh();
+</script>
+</body>
+</html>
