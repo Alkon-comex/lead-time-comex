@@ -136,6 +136,13 @@
   .mbody table.rt th.hl, .mbody table.rt td.hl{background:#fff6d6;}
   .mbody table.rt tbody tr:hover td{background:#f3f7fd;}
   .mbody table.rt tfoot td{position:sticky; bottom:0; font-weight:700; background:#f1ecd6;}
+  /* solapa Buques */
+  table.bq th, table.bq td{text-align:center;}
+  table.bq .stk{position:sticky; left:0; z-index:2; text-align:left; background:var(--surface-1); border-right:2px solid var(--grid);}
+  table.bq thead .stk{background:#eef1f5;}
+  table.bq tr.tot .stk{background:#f1ecd6;}
+  table.bq th.wk{font-weight:600;}
+  table.bq td.n{font-weight:700; color:var(--brand-navy);}
 
   .empty{padding:60px 20px; text-align:center; color:var(--muted);}
   footer.foot{max-width:1600px; margin:0 auto; padding:0 24px 30px; color:var(--muted); font-size:11.5px; line-height:1.5;}
@@ -171,6 +178,7 @@
   <button class="tab active" data-tab="pi">Por PI</button>
   <button class="tab" data-tab="cont">Por contenedor</button>
   <button class="tab" data-tab="vol">Volumen</button>
+  <button class="tab" data-tab="buq">Buques</button>
 </div>
 
 <main>
@@ -181,6 +189,7 @@
     <div id="tab-pi"></div>
     <div id="tab-cont" style="display:none;"></div>
     <div id="tab-vol" style="display:none;"></div>
+    <div id="tab-buq" style="display:none;"></div>
   </div>
 </main>
 
@@ -213,15 +222,17 @@ const COLS = {
   gl:'GREEN LIGHT PLANNING', cpr:'CPR', puerto:'PUERTO DE ORIGEN', cont:'NRO CONTENEDOR', bl:'BL',
   mar:'MARITIMA', buque:'BUQUE', etd:'ETD', eta:'ETA', desp:'FECHA DESPACHO', gof:'GOF - SALIDA DE PUERTO',
   ing:['DELYVERY DATE - INGRESO DEPOSITO','DELIVERY DATE - INGRESO DEPOSITO','INGRESO DEPOSITO'],
-  etd0:'ETD ORIGINAL', etd0obs:'ETD ORIGINAL OBS', fwd:'FORWARDER', fiscal:'FISCAL'
+  etd0:'ETD ORIGINAL', etd0obs:'ETD ORIGINAL OBS', fwd:'FORWARDER', fiscal:'FISCAL',
+  cons:'CONSIGNEE', term:'TERMINAL', adu:'PRESUPUESTO ADUANA'
 };
 const REQUIRED = ['pi','estado','cpr','cont','bl','etd','eta','desp','gof','ing'];
 const DATE_KEYS = ['cpr','etd','eta','desp','gof','ing'];
+const TEXT_KEYS = ['buque','mar','term','cons'];
 const EXCLUDE_TOKENS = ['CAJAS VACIAS','REPUESTOS','MUESTRAS'];
 const SCOPE = ['ENTREGADO','BOOKING','ON SEA','ARRIBADO','OFICIALIZADO'];
 const LOAD_ST = SCOPE.concat(['FISCAL']);   // estado FISCAL: entra en L3 y en el apartado Fiscal de L4–L6 (no en Volumen)
 const EN_CURSO =['BOOKING','ON SEA','ARRIBADO','OFICIALIZADO'];
-const ST_COLOR = {'BOOKING':'#8a6fd6','ON SEA':'#2a78d6','ARRIBADO':'#eb6834','OFICIALIZADO':'#1baf7a','ENTREGADO':'#8f8e88'};
+const ST_COLOR = {'BOOKING':'#8a6fd6','ON SEA':'#2a78d6','ARRIBADO':'#13a9c2','OFICIALIZADO':'#1baf7a','ENTREGADO':'#8f8e88'};
 // L1 llega al ETD ORIGINAL (nota de la celda ETD, vía Apps Script); sin nota = no se reprogramó → ETD real
 const LEGS = [
   // nombres en el tablero: ETD = ETD original (nota) · ATD = ETD real · OFI = fecha despacho · GOF = salida de puerto · DD = delivery date - ingreso depósito
@@ -378,6 +389,11 @@ async function fetchRange(idx, start, end){
     if(i==null || !col || col.type==='date' || col.type==='datetime') return false;
     const hasText = rows.some(c=>!isEmptyCell(c[i]));
     return hasText && rows.some(c=>isEmptyCell(c[i]) && inScope(c, idx) && (k==='cpr' || k==='etd' || k==='eta'));
+  }) || TEXT_KEYS.some(k=>{
+    // GViz tipa la columna por mayoría del bloque: si toma BUQUE/MARITIMA como número, el texto vuelve vacío → partir el bloque
+    const i = idx[k]; const col = table.cols && table.cols[i];
+    if(i==null || !col || col.type==='string') return false;
+    return rows.some(c=>isEmptyCell(c[i]) && inScope(c, idx));
   });
   if(suspicious && size > MIN_CHUNK){
     const mid = start + Math.floor(size/2) - 1;
@@ -400,7 +416,7 @@ async function loadData(){
   if(idx.estado==null && found['COMENTARIOS ESTADO']!=null){ idx.estado = found['COMENTARIOS ESTADO']-1; HDR_WARN.push('El encabezado de ESTADO (columna '+colLetter(idx.estado)+', fila 2) no dice ESTADO; se usa igual la columna anterior a COMENTARIOS ESTADO. Conviene corregirlo en el Sheet.'); }
   const missing = REQUIRED.filter(k=>idx[k]==null).map(k=>[].concat(COLS[k])[0]);
   if(missing.length) throw new Error('No se encontraron las columnas: '+missing.join(', '));
-  const optMissing = ['gl','puerto','mar','prov','modelo','etd0','fwd'].filter(k=>idx[k]==null).map(k=>[].concat(COLS[k])[0]);
+  const optMissing = ['gl','puerto','mar','prov','modelo','etd0','fwd','buque','cons','term','adu'].filter(k=>idx[k]==null).map(k=>[].concat(COLS[k])[0]);
   // pedir solo las columnas usadas; idx pasa a ser la posición dentro de la selección
   const sel = [...new Set(Object.values(idx))].sort((a,b)=>a-b);
   // entre backticks: letras como BY / AS / OR son palabras reservadas del query de Google
@@ -444,6 +460,9 @@ function buildRows(idx, raw, optMissing){
     r.reprog = r.etdOrig!=null && r.etd!=null && r.etdOrig!==r.etd;
     r.fiscal = normHeader(g(c,'fiscal')).replace(/NORTTE/,'NORTE');   // nombre del fiscal (vacío = no fue a fiscal)
     r.contTxt = r.conts.join(' / ');
+    r.cons = normHeader(g(c,'cons')); r.term = normMar(g(c,'term'));
+    r.adu = idx.adu!=null ? numCell(c[idx.adu]) : 0;                  // PRESUPUESTO ADUANA (USD)
+    r.bq = normHeader(r.buque) || 'SIN BUQUE';
     r.v = {}; r.vf = {}; r.dt = {};
     LEGS.forEach(L=>{
       r.v[L.k] = null; r.vf[L.k] = null;
@@ -884,15 +903,108 @@ function barChart(groups, opt){
   return h + '</div>';
 }
 
+/* ================= render: buques (Booking / On sea / Arribado) ================= */
+const BQ_ST = ['BOOKING','ON SEA','ARRIBADO'];
+function fmtUSD(n){ return 'USD '+fmtInt(n); }
+function dayLab(d){ const x = new Date(d); return x.getUTCDate()+'-'+MESES[x.getUTCMonth()].slice(0,3).toLowerCase(); }
+const BQ_ROW_COLS = [
+  {h:'Buque', get:r=>r.bq, t:1}, {h:'PI', get:r=>r.pi, t:1}, {h:'Proveedor', get:r=>r.prov, t:1}, {h:'Modelo', get:r=>r.modelo, t:1},
+  {h:'Estado', get:r=>r.estado, t:1}, {h:'Contenedor', get:r=>r.contTxt, t:1}, {h:'BL', get:r=>r.bl, t:1},
+  {h:'Consignee', get:r=>r.cons, t:1}, {h:'Terminal', get:r=>r.term, t:1}, {h:'ETA', get:r=>r.eta, d:1},
+  {h:'Aduana USD', get:r=>r.adu, n:true, i:1}
+];
+const BQ_UNIT_COLS = [
+  {h:'Contenedor', get:u=>u.key, t:1}, {h:'Cant. BL', get:u=>u.bls.length, n:true, i:1}, {h:'BL', get:u=>u.bls.join(' / '), t:1},
+  {h:'Consignee', get:u=>u.cons, t:1}, {h:'Terminal', get:u=>u.term, t:1}, {h:'Estado', get:u=>u.estados, t:1}, {h:'ETA', get:u=>u.eta, d:1}
+];
+function bqRowsView(title, rows){
+  return {title, sub:fmtInt(rows.length)+' filas del Drive · PRESUPUESTO ADUANA '+fmtUSD(rows.reduce((a,r)=>a+r.adu,0)), cols:BQ_ROW_COLS, items:rows};
+}
+function bqUnits(rs){
+  const map = new Map();
+  rs.forEach(r=>unitKeys(r).forEach(k=>{ if(!map.has(k)) map.set(k,{key:k, rows:[]}); map.get(k).rows.push(r); }));
+  return [...map.values()].map(u=>{
+    const R = u.rows;
+    u.bls = uniq(R.map(r=>r.bl)); u.cons = uniq(R.map(r=>r.cons)).join(' / '); u.term = uniq(R.map(r=>r.term)).join(' / ');
+    u.estados = uniq(R.map(r=>r.estado)).map(stLabel).join(' / '); u.eta = maxD(R.map(r=>r.eta));
+    return u;
+  });
+}
+function bqOpen(title, rs){
+  const units = bqUnits(rs);
+  openDet({title, sub:fmtInt(units.length)+' contenedores · '+fmtInt(uniq(rs.map(r=>r.bl)).length)+' BL · click en uno = sus filas',
+    cols:BQ_UNIT_COLS, items:units, drill:u=>bqRowsView('Contenedor '+u.key, u.rows)});
+}
+function renderBuq(){
+  const root = document.getElementById('tab-buq');
+  const all = ROWS.filter(r=>BQ_ST.includes(r.estado));
+  const rows = all.filter(r=>r.eta!=null);
+  const noEta = all.filter(r=>r.eta==null);
+  if(!rows.length){ root.innerHTML = '<div class="panel"><h2>Buques</h2><div class="sub">No hay filas en Booking / On sea / Arribado con ETA.</div></div>'; return; }
+  // meses de la primera a la última ETA; dentro, semanas (lunes–domingo, cortadas en el mes) y días con arribos
+  const minK = monthKey(rows.reduce((a,r)=>Math.min(a,r.eta), Infinity)), maxK = monthKey(maxD(rows.map(r=>r.eta)));
+  const months = []; { let [y,m] = minK.split('-').map(Number);
+    while(true){ const k = y+'-'+String(m).padStart(2,'0'); months.push(k); if(k>=maxK) break; m++; if(m>12){ m=1; y++; } } }
+  const dset = [...new Set(rows.map(r=>r.eta))].sort((a,b)=>a-b);
+  const cols = [], mHead = [], wHead = [];
+  months.forEach(k=>{
+    let span = 0;
+    weeksOfMonth(k).forEach(w=>{
+      const ds = dset.filter(d=>d>=w.start && d<=w.end);
+      if(ds.length) ds.forEach((d,i)=>cols.push({d, first:i===0})); else cols.push({d:null, first:true});
+      const n = ds.length || 1; span += n;
+      wHead.push({w:w.w, n, rng:fmtDs(w.start)+'–'+fmtDs(w.end)});
+    });
+    mHead.push({k, n:span});
+  });
+  // buques ordenados por primera ETA
+  const bmap = new Map();
+  rows.forEach(r=>{ if(!bmap.has(r.bq)) bmap.set(r.bq, {name:r.bq, rows:[]}); bmap.get(r.bq).rows.push(r); });
+  const ships = [...bmap.values()].map(s=>{
+      s.first = s.rows.reduce((a,r)=>Math.min(a,r.eta), Infinity);
+      s.mar = uniq(s.rows.map(r=>r.mar).filter(m=>m!=='SIN DATO')).join(' / ') || 'SIN DATO';
+      return s; })
+    .sort((a,b)=>(a.name==='SIN BUQUE')-(b.name==='SIN BUQUE') || a.first-b.first || a.name.localeCompare(b.name));
+  const nCont = countKeys(rows).c;
+
+  let h = '<div class="panel"><h2>Buques · contenedores por día de ETA</h2>'
+    + '<div class="sub">Estados Booking / On sea / Arribado · '+fmtInt(ships.length)+' buques · '+fmtInt(nCont)+' contenedores únicos · '
+    + 'click en una celda = contenedores (nro, BL, consignee, terminal, estado) · fila ADUANA = suma de PRESUPUESTO ADUANA del día'
+    + (noEta.length ? ' · <span style="text-decoration:underline" '+det(()=>openDet(bqRowsView('Booking / On sea / Arribado sin ETA', noEta)))+'>'+fmtInt(noEta.length)+' filas sin ETA</span>' : '')
+    + '</div><div class="tw"><table class="rt bq"><thead>';
+  h += '<tr><th class="txt stk" rowspan="3">Buque</th><th class="txt" rowspan="3">Marítima</th>'+mHead.map(m=>'<th class="grp bl" colspan="'+m.n+'">'+monthLabel(m.k)+'</th>').join('')+'<th class="bl" rowspan="3">Total</th></tr>';
+  h += '<tr>'+wHead.map(w=>'<th class="grp bl wk" colspan="'+w.n+'" title="'+w.rng+'">Semana '+w.w+'</th>').join('')+'</tr>';
+  h += '<tr>'+cols.map(c=>'<th class="'+(c.first?'bl':'')+'">'+(c.d!=null ? dayLab(c.d) : '')+'</th>').join('')+'</tr></thead><tbody>';
+  ships.forEach(s=>{
+    h += '<tr><td class="txt stk"><b>'+escHtml(s.name)+'</b></td><td class="txt">'+escHtml(s.mar)+'</td>';
+    cols.forEach(c=>{
+      const rs = c.d!=null ? s.rows.filter(r=>r.eta===c.d) : [];
+      const n = rs.length ? countKeys(rs).c : 0;
+      h += n ? '<td class="n'+(c.first?' bl':'')+'" '+det(()=>bqOpen(s.name+' · ETA '+fmtD(c.d), rs))+'>'+fmtInt(n)+'</td>'
+             : '<td class="'+(c.first?'bl':'')+'"></td>';
+    });
+    h += '<td class="n bl" '+det(()=>bqOpen(s.name+' · todos los días', s.rows))+'>'+fmtInt(countKeys(s.rows).c)+'</td></tr>';
+  });
+  h += '</tbody><tbody><tr class="tot"><td class="txt stk">ADUANA</td><td></td>';
+  cols.forEach(c=>{
+    const rs = c.d!=null ? rows.filter(r=>r.eta===c.d) : [];
+    const v = rs.reduce((a,r)=>a+r.adu,0);
+    h += rs.length ? '<td class="'+(c.first?'bl':'')+'" '+det(()=>openDet(bqRowsView('Aduana · ETA '+fmtD(c.d), rs)))+'>'+fmtUSD(v)+'</td>'
+                   : '<td class="'+(c.first?'bl':'')+'"></td>';
+  });
+  h += '<td class="bl" '+det(()=>openDet(bqRowsView('Aduana · todos los días', rows)))+'>'+fmtUSD(rows.reduce((a,r)=>a+r.adu,0))+'</td></tr></tbody></table></div></div>';
+  root.innerHTML = h;
+}
+
 /* ================= orquestación ================= */
 function renderAll(){
   REG = [];
-  renderTimes('pi'); renderTimes('cont'); renderVol();
+  renderTimes('pi'); renderTimes('cont'); renderVol(); renderBuq();
 }
 function showTab(t){
   TAB = t; try{ localStorage.setItem(LS_TAB, t); }catch(e){}
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===t));
-  ['pi','cont','vol'].forEach(k=>document.getElementById('tab-'+k).style.display = k===t ? '' : 'none');
+  ['pi','cont','vol','buq'].forEach(k=>document.getElementById('tab-'+k).style.display = k===t ? '' : 'none');
 }
 document.querySelectorAll('.tab').forEach(b=>b.onclick = ()=>showTab(b.dataset.tab));
 
@@ -928,7 +1040,7 @@ document.getElementById('foot').innerHTML =
   + 'ETD = ETD original (primera fecha de la nota de la celda ETD, columna ETD ORIGINAL; sin nota = ETD del Sheet) · ATD = ETD del Sheet · OFI = fecha despacho · GOF = GOF - salida de puerto · DD = delivery date - ingreso depósito. '
   + 'L1 = la más reciente entre CPR y Green Light Planning → ETD · L2 = ETD → ATD · L3 = ATD → ETA · L4 = ETA → OFI · L5 = OFI → GOF · L6 = GOF → DD. '
   + 'Días corridos. Solo cuentan tramos cuya fecha de llegada ya pasó. Marítima = primera columna MARITIMA del Sheet.';
-try{ const t = localStorage.getItem(LS_TAB); if(t && ['pi','cont','vol'].includes(t)) showTab(t); }catch(e){}
+try{ const t = localStorage.getItem(LS_TAB); if(t && ['pi','cont','vol','buq'].includes(t)) showTab(t); }catch(e){}
 refresh();
 </script>
 </body>
