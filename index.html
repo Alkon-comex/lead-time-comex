@@ -209,7 +209,7 @@
       <input type="search" id="detQ" placeholder="Buscar (PI, proveedor, contenedor, BL, modelo…)">
       <button class="btn2" id="detXls">Exportar a Excel</button>
     </div>
-    <div class="mbody"><table class="rt" id="detTable"></table></div>
+    <div class="mbody"><div class="cards" id="detCards" style="display:none;padding:14px 18px;grid-template-columns:repeat(auto-fill,minmax(180px,230px))"></div><table class="rt" id="detTable"></table></div>
   </div>
 </div>
 
@@ -222,12 +222,12 @@ const COLS = {
   gl:'GREEN LIGHT PLANNING', cpr:'CPR', puerto:'PUERTO DE ORIGEN', cont:'NRO CONTENEDOR', bl:'BL',
   mar:'MARITIMA', buque:'BUQUE', etd:'ETD', eta:'ETA', desp:'FECHA DESPACHO', gof:'GOF - SALIDA DE PUERTO',
   ing:['DELYVERY DATE - INGRESO DEPOSITO','DELIVERY DATE - INGRESO DEPOSITO','INGRESO DEPOSITO'],
-  etd0:'ETD ORIGINAL', etd0obs:'ETD ORIGINAL OBS', fwd:'FORWARDER', fiscal:'FISCAL',
+  etd0:'ETD ORIGINAL', motivo:'MOTIVO RETRASO', fwd:'FORWARDER', fiscal:'FISCAL',
   cons:'CONSIGNEE', term:'TERMINAL', adu:'PRESUPUESTO ADUANA', nec:'NECESIDAD VENTAS'
 };
 const REQUIRED = ['pi','estado','cpr','cont','bl','etd','eta','desp','gof','ing'];
 const DATE_KEYS = ['cpr','etd','eta','desp','gof','ing'];
-const TEXT_KEYS = ['buque','mar','term','cons','nec'];
+const TEXT_KEYS = ['buque','mar','term','cons','nec','motivo'];
 const EXCLUDE_TOKENS = ['CAJAS VACIAS','REPUESTOS','MUESTRAS'];
 const SCOPE = ['ENTREGADO','BOOKING','ON SEA','ARRIBADO','OFICIALIZADO'];
 const LOAD_ST = SCOPE.concat(['FISCAL']);   // estado FISCAL: entra en L3 y en el apartado Fiscal de L4–L6 (no en Volumen)
@@ -416,7 +416,7 @@ async function loadData(){
   if(idx.estado==null && found['COMENTARIOS ESTADO']!=null){ idx.estado = found['COMENTARIOS ESTADO']-1; HDR_WARN.push('El encabezado de ESTADO (columna '+colLetter(idx.estado)+', fila 2) no dice ESTADO; se usa igual la columna anterior a COMENTARIOS ESTADO. Conviene corregirlo en el Sheet.'); }
   const missing = REQUIRED.filter(k=>idx[k]==null).map(k=>[].concat(COLS[k])[0]);
   if(missing.length) throw new Error('No se encontraron las columnas: '+missing.join(', '));
-  const optMissing = ['gl','puerto','mar','prov','modelo','etd0','fwd','buque','cons','term','adu','nec'].filter(k=>idx[k]==null).map(k=>[].concat(COLS[k])[0]);
+  const optMissing = ['gl','puerto','mar','prov','modelo','etd0','fwd','buque','cons','term','adu','nec','motivo'].filter(k=>idx[k]==null).map(k=>[].concat(COLS[k])[0]);
   // pedir solo las columnas usadas; idx pasa a ser la posición dentro de la selección
   const sel = [...new Set(Object.values(idx))].sort((a,b)=>a-b);
   // entre backticks: letras como BY / AS / OR son palabras reservadas del query de Google
@@ -454,7 +454,7 @@ function buildRows(idx, raw, optMissing){
       mar:normMar(g(c,'mar')), puerto:normPuerto(g(c,'puerto')), buque:g(c,'buque')
     };
     r.etdOrig = idx.etd0!=null ? dateCell(c[idx.etd0]) : null;      // fecha leída de la nota
-    r.etdObs = g(c,'etd0obs');
+    r.motivo = g(c,'motivo');                                         // MOTIVO RETRASO del Sheet
     r.fwd = normHeader(g(c,'fwd')).replace(/^PLUCARGO$/,'PLUSCARGO') || 'SIN FORWARDER';
     r.etd0 = r.etdOrig!=null ? r.etdOrig : r.etd;                     // sin nota = salió en el ETD previsto
     r.reprog = r.etdOrig!=null && r.etd!=null && r.etdOrig!==r.etd;
@@ -497,6 +497,7 @@ function buildContainers(rows){
     u.bls = uniq(R.map(r=>r.bl)); u.pis = uniq(R.map(r=>r.pi)); u.estados = uniq(R.map(r=>r.estado));
     u.provs = uniq(R.map(r=>r.prov));
     u.fiscal = uniq(R.map(r=>r.fiscal)).join(' / ');
+    u.motivo = uniq(R.map(r=>normHeader(r.motivo))).join(' / ');
     u.v = {}; u.vf = {}; u.dt = {};
     LEGS.forEach(L=>{
       u.v[L.k] = null; u.vf[L.k] = null;
@@ -537,13 +538,13 @@ const ROW_COLS = [
   {h:'Marítima', get:r=>r.mar, t:1}, {h:'Forwarder', get:r=>r.fwd, t:1}, {h:'Fiscal', get:r=>r.fiscal, t:1}, {h:'Puerto', get:r=>r.puerto, t:1},
   {h:'Necesidad venta', get:r=>r.nec, t:1}, {h:'CPR', get:r=>r.cpr, d:1}, {h:'Green Light', get:r=>r.gl, d:1}, {h:'Inicio L1', get:r=>r.l1s, d:1},
   {h:'ETD', get:r=>r.etd0, d:1}, {h:'ATD', get:r=>r.etd, d:1}, {h:'ETA', get:r=>r.eta, d:1}, {h:'OFI', get:r=>r.desp, d:1}, {h:'GOF', get:r=>r.gof, d:1}, {h:'DD', get:r=>r.ing, d:1}
-].concat(LEG_COLS, [{h:'Obs. ETD', get:r=>r.etdObs, t:1}]);
+].concat(LEG_COLS, [{h:'Motivo retraso', get:r=>r.motivo, t:1}]);
 const UNIT_COLS = [
   {h:'Contenedor', get:u=>u.key, t:1}, {h:'BL', get:u=>u.bls.join(' / '), t:1}, {h:'PIs', get:u=>u.pis.length, n:true, i:1},
   {h:'Marítima', get:u=>u.mar, t:1}, {h:'Forwarder', get:u=>u.fwd, t:1}, {h:'Fiscal', get:u=>u.fiscal, t:1}, {h:'Puerto', get:u=>u.puerto, t:1}, {h:'Estado', get:u=>u.estados.join(' / '), t:1},
   {h:'Inicio L1 (últ.)', get:u=>u.l1s, d:1}, {h:'ETD', get:u=>u.etd0, d:1}, {h:'ATD', get:u=>u.etd, d:1}, {h:'ETA', get:u=>u.eta, d:1},
   {h:'OFI (últ.)', get:u=>u.desp, d:1}, {h:'GOF (últ.)', get:u=>u.gof, d:1}, {h:'DD (últ.)', get:u=>u.ing, d:1}
-].concat(LEG_COLS, [{h:'Parcial', get:u=>u.parcial ? u.parcReasons.join(', ') : '', t:1}]);
+].concat(LEG_COLS, [{h:'Parcial', get:u=>u.parcial ? u.parcReasons.join(', ') : '', t:1}, {h:'Motivo retraso', get:u=>u.motivo, t:1}]);
 
 function cellOut(col, o){
   const v = col.get(o);
@@ -586,6 +587,17 @@ function renderDet(){
   document.getElementById('detSub').textContent = v.sub || '';
   document.getElementById('detBack').style.display = MOD.stack.length>1 ? '' : 'none';
   const items = filteredItems();
+  // vista en tarjetas (ej. % atrasados por motivo): click en tarjeta = lista
+  const cw = document.getElementById('detCards'), tb = document.getElementById('detTable');
+  if(v.card){
+    tb.innerHTML = ''; tb.style.display = 'none'; cw.style.display = '';
+    cw.innerHTML = items.map((o,i)=>{ const c = v.card(o);
+      return '<div class="card'+(c.hero?' hero':'')+'" data-card="'+i+'" style="cursor:pointer"><div class="card-label" title="'+escHtml(c.label)+'">'+escHtml(c.label)+'</div>'
+        + '<div class="card-value">'+c.value+'</div><div class="card-sub">'+c.sub+'</div></div>'; }).join('') || '<div class="card"><div class="card-sub">Sin datos</div></div>';
+    cw.querySelectorAll('[data-card]').forEach(el=>el.onclick = ()=>openDet(v.drill(items[+el.dataset.card]), true));
+    return;
+  }
+  cw.style.display = 'none'; cw.innerHTML = ''; tb.style.display = '';
   let h = '<thead><tr>'+v.cols.map((c,i)=>'<th class="'+(c.t?'txt ':'')+(MOD.sort && MOD.sort.i===i?'on ':'')+(v.hl && c.k===v.hl?'hl':'')+'" data-sort="'+i+'">'+escHtml(c.h)+(MOD.sort && MOD.sort.i===i ? (MOD.sort.dir>0?' ▲':' ▼') : '')+'</th>').join('')+'</tr></thead><tbody>';
   items.forEach((o,ri)=>{
     h += '<tr'+(v.drill ? ' data-row="'+ri+'" style="cursor:pointer"' : '')+'>'+v.cols.map(c=>{ const x = cellOut(c,o); return '<td class="'+x.cls+(v.hl && c.k===v.hl?' hl':'')+'">'+escHtml(x.txt)+'</td>'; }).join('')+'</tr>';
@@ -715,8 +727,19 @@ function renderTimes(mode){
     const AS = legOf('AS');
     const asAll = units.filter(u=>u.v.AS!=null);          // embarques con ETD (salidos)
     const late = asAll.filter(u=>okV(AS, u.v.AS));         // solo los que salieron después del ETD original
+    // click en % atrasados → tarjetas por MOTIVO RETRASO (% sobre los atrasados) → lista
+    const motView = ()=>{
+      const g = {};
+      late.forEach(u=>{ const k = normHeader(u.motivo) || 'SIN MOTIVO'; (g[k] = g[k] || []).push(u); });
+      const items = Object.entries(g).map(([k,list])=>({k, list, pct:list.length/late.length*100}))
+        .sort((a,b)=>(a.k==='SIN MOTIVO')-(b.k==='SIN MOTIVO') || b.list.length-a.list.length);
+      return {title:'Atrasados por motivo de retraso — '+unitWord+sfx, sub:fmtInt(late.length)+' atrasados · columna MOTIVO RETRASO · click en una tarjeta = lista (Excel)',
+        cols:[{h:'Motivo retraso', get:x=>x.k, t:1}, {h:'%', get:x=>x.pct, n:true}, {h:'Cantidad', get:x=>x.list.length, n:true, i:1}], items,
+        card:x=>({label:x.k, value:Math.round(x.pct)+'<small>%</small>', sub:fmtInt(x.list.length)+' '+unitWord}),
+        drill:x=>(isPI ? rowsView : unitsView)('Atrasados · '+x.k+' — '+unitWord+sfx, x.list, 'AS')};
+    };
     h += '<div class="sec-t" style="margin-top:6px">Atraso de salida del buque <small style="text-transform:none;font-weight:500;color:var(--muted)">(ATD − ETD · solo atrasados: en fecha y adelantados no cuentan)</small></div><div class="cards">'
-      + '<div class="card hero" '+det(()=>open('Atrasados — '+unitWord, late, 'AS'))+'><div class="card-label">% atrasados</div><div class="card-value">'+(asAll.length ? Math.round(late.length/asAll.length*100) : 0)+'<small>%</small></div><div class="card-sub">ATD posterior al ETD</div></div>'
+      + '<div class="card hero" '+det(()=>openDet(motView()))+'><div class="card-label">% atrasados</div><div class="card-value">'+(asAll.length ? Math.round(late.length/asAll.length*100) : 0)+'<small>%</small></div><div class="card-sub">ATD posterior al ETD<br><small>click = por motivo de retraso</small></div></div>'
       + '<div class="card" '+det(()=>open('Atrasados — '+unitWord, late, 'AS'))+'><div class="card-label">Atraso promedio</div><div class="card-value">'+fmtDays(avg(late.map(u=>u.v.AS)))+' <small>días</small></div><div class="card-sub">de los atrasados</div></div>'
       + '</div>';
     h += groupCards('AS','puerto','Atraso de salida por puerto de origen','promedio días de los atrasados');
