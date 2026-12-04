@@ -223,11 +223,11 @@ const COLS = {
   mar:'MARITIMA', buque:'BUQUE', etd:'ETD', eta:'ETA', desp:'FECHA DESPACHO', gof:'GOF - SALIDA DE PUERTO',
   ing:['DELYVERY DATE - INGRESO DEPOSITO','DELIVERY DATE - INGRESO DEPOSITO','INGRESO DEPOSITO'],
   etd0:'ETD ORIGINAL', etd0obs:'ETD ORIGINAL OBS', fwd:'FORWARDER', fiscal:'FISCAL',
-  cons:'CONSIGNEE', term:'TERMINAL', adu:'PRESUPUESTO ADUANA'
+  cons:'CONSIGNEE', term:'TERMINAL', adu:'PRESUPUESTO ADUANA', nec:'NECESIDAD VENTAS'
 };
 const REQUIRED = ['pi','estado','cpr','cont','bl','etd','eta','desp','gof','ing'];
 const DATE_KEYS = ['cpr','etd','eta','desp','gof','ing'];
-const TEXT_KEYS = ['buque','mar','term','cons'];
+const TEXT_KEYS = ['buque','mar','term','cons','nec'];
 const EXCLUDE_TOKENS = ['CAJAS VACIAS','REPUESTOS','MUESTRAS'];
 const SCOPE = ['ENTREGADO','BOOKING','ON SEA','ARRIBADO','OFICIALIZADO'];
 const LOAD_ST = SCOPE.concat(['FISCAL']);   // estado FISCAL: entra en L3 y en el apartado Fiscal de L4–L6 (no en Volumen)
@@ -416,7 +416,7 @@ async function loadData(){
   if(idx.estado==null && found['COMENTARIOS ESTADO']!=null){ idx.estado = found['COMENTARIOS ESTADO']-1; HDR_WARN.push('El encabezado de ESTADO (columna '+colLetter(idx.estado)+', fila 2) no dice ESTADO; se usa igual la columna anterior a COMENTARIOS ESTADO. Conviene corregirlo en el Sheet.'); }
   const missing = REQUIRED.filter(k=>idx[k]==null).map(k=>[].concat(COLS[k])[0]);
   if(missing.length) throw new Error('No se encontraron las columnas: '+missing.join(', '));
-  const optMissing = ['gl','puerto','mar','prov','modelo','etd0','fwd','buque','cons','term','adu'].filter(k=>idx[k]==null).map(k=>[].concat(COLS[k])[0]);
+  const optMissing = ['gl','puerto','mar','prov','modelo','etd0','fwd','buque','cons','term','adu','nec'].filter(k=>idx[k]==null).map(k=>[].concat(COLS[k])[0]);
   // pedir solo las columnas usadas; idx pasa a ser la posición dentro de la selección
   const sel = [...new Set(Object.values(idx))].sort((a,b)=>a-b);
   // entre backticks: letras como BY / AS / OR son palabras reservadas del query de Google
@@ -463,6 +463,7 @@ function buildRows(idx, raw, optMissing){
     r.cons = normHeader(g(c,'cons')); r.term = normMar(g(c,'term'));
     r.adu = idx.adu!=null ? numCell(c[idx.adu]) : 0;                  // PRESUPUESTO ADUANA (USD)
     r.bq = normHeader(r.buque) || 'SIN BUQUE';
+    r.nec = g(c,'nec');                                               // NECESIDAD VENTAS (texto, ej. "MARZO.2027")
     r.v = {}; r.vf = {}; r.dt = {};
     LEGS.forEach(L=>{
       r.v[L.k] = null; r.vf[L.k] = null;
@@ -532,9 +533,9 @@ document.addEventListener('click', e=>{
 const LEG_COLS = LEGS.map(L=>({h:L.name, k:L.k, n:true, get:o=>o.v[L.k]!=null ? o.v[L.k] : (o.vf ? o.vf[L.k] : null)}));
 const ROW_COLS = [
   {h:'ID', get:r=>r.id, t:1}, {h:'PI', get:r=>r.pi, t:1}, {h:'Proveedor', get:r=>r.prov, t:1}, {h:'Producto', get:r=>r.producto, t:1},
-  {h:'Modelo', get:r=>r.modelo, t:1}, {h:'Estado', get:r=>r.estado, t:1}, {h:'Contenedor', get:r=>r.contTxt, t:1}, {h:'BL', get:r=>r.bl, t:1},
+  {h:'Modelo', get:r=>r.modelo, t:1}, {h:'Cantidad', get:r=>r.cant, n:true, i:1}, {h:'Estado', get:r=>r.estado, t:1}, {h:'Contenedor', get:r=>r.contTxt, t:1}, {h:'BL', get:r=>r.bl, t:1},
   {h:'Marítima', get:r=>r.mar, t:1}, {h:'Forwarder', get:r=>r.fwd, t:1}, {h:'Fiscal', get:r=>r.fiscal, t:1}, {h:'Puerto', get:r=>r.puerto, t:1},
-  {h:'CPR', get:r=>r.cpr, d:1}, {h:'Green Light', get:r=>r.gl, d:1}, {h:'Inicio L1', get:r=>r.l1s, d:1},
+  {h:'Necesidad venta', get:r=>r.nec, t:1}, {h:'CPR', get:r=>r.cpr, d:1}, {h:'Green Light', get:r=>r.gl, d:1}, {h:'Inicio L1', get:r=>r.l1s, d:1},
   {h:'ETD', get:r=>r.etd0, d:1}, {h:'ATD', get:r=>r.etd, d:1}, {h:'ETA', get:r=>r.eta, d:1}, {h:'OFI', get:r=>r.desp, d:1}, {h:'GOF', get:r=>r.gof, d:1}, {h:'DD', get:r=>r.ing, d:1}
 ].concat(LEG_COLS, [{h:'Obs. ETD', get:r=>r.etdObs, t:1}]);
 const UNIT_COLS = [
@@ -903,8 +904,8 @@ function barChart(groups, opt){
   return h + '</div>';
 }
 
-/* ================= render: buques (Booking / On sea / Arribado) ================= */
-const BQ_ST = ['BOOKING','ON SEA','ARRIBADO'];
+/* ================= render: buques (On sea / Arribado) ================= */
+const BQ_ST = ['ON SEA','ARRIBADO'];
 function fmtUSD(n){ return 'USD '+fmtInt(n); }
 function dayLab(d){ const x = new Date(d); return x.getUTCDate()+'-'+MESES[x.getUTCMonth()].slice(0,3).toLowerCase(); }
 const BQ_ROW_COLS = [
@@ -940,7 +941,7 @@ function renderBuq(){
   const all = ROWS.filter(r=>BQ_ST.includes(r.estado));
   const rows = all.filter(r=>r.eta!=null);
   const noEta = all.filter(r=>r.eta==null);
-  if(!rows.length){ root.innerHTML = '<div class="panel"><h2>Buques</h2><div class="sub">No hay filas en Booking / On sea / Arribado con ETA.</div></div>'; return; }
+  if(!rows.length){ root.innerHTML = '<div class="panel"><h2>Buques</h2><div class="sub">No hay filas en On sea / Arribado con ETA.</div></div>'; return; }
   // meses de la primera a la última ETA; dentro, semanas (lunes–domingo, cortadas en el mes) y días con arribos
   const minK = monthKey(rows.reduce((a,r)=>Math.min(a,r.eta), Infinity)), maxK = monthKey(maxD(rows.map(r=>r.eta)));
   const months = []; { let [y,m] = minK.split('-').map(Number);
@@ -968,9 +969,9 @@ function renderBuq(){
   const nCont = countKeys(rows).c;
 
   let h = '<div class="panel"><h2>Buques · contenedores por día de ETA</h2>'
-    + '<div class="sub">Estados Booking / On sea / Arribado · '+fmtInt(ships.length)+' buques · '+fmtInt(nCont)+' contenedores únicos · '
+    + '<div class="sub">Estados On sea / Arribado · '+fmtInt(ships.length)+' buques · '+fmtInt(nCont)+' contenedores únicos · '
     + 'click en una celda = contenedores (nro, BL, consignee, terminal, estado) · fila ADUANA = suma de PRESUPUESTO ADUANA del día'
-    + (noEta.length ? ' · <span style="text-decoration:underline" '+det(()=>openDet(bqRowsView('Booking / On sea / Arribado sin ETA', noEta)))+'>'+fmtInt(noEta.length)+' filas sin ETA</span>' : '')
+    + (noEta.length ? ' · <span style="text-decoration:underline" '+det(()=>openDet(bqRowsView('On sea / Arribado sin ETA', noEta)))+'>'+fmtInt(noEta.length)+' filas sin ETA</span>' : '')
     + '</div><div class="tw"><table class="rt bq"><thead>';
   h += '<tr><th class="txt stk" rowspan="3">Buque</th><th class="txt" rowspan="3">Marítima</th>'+mHead.map(m=>'<th class="grp bl" colspan="'+m.n+'">'+monthLabel(m.k)+'</th>').join('')+'<th class="bl" rowspan="3">Total</th></tr>';
   h += '<tr>'+wHead.map(w=>'<th class="grp bl wk" colspan="'+w.n+'" title="'+w.rng+'">Semana '+w.w+'</th>').join('')+'</tr>';
